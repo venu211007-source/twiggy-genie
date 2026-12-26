@@ -204,7 +204,21 @@ export async function runTurn({ user: dbUser, conversationId, text, emit = () =>
         convo.messages.push({ role: 'tool', tool_call_id: call.id, content: resultText.slice(0, 12000) });
       }
     }
-    if (!reply) reply = 'Sorry, I could not finish that. Could you say it another way?';
+    if (!reply) {
+      // Step limit reached: ask the model for a final answer with no tools, so the user always gets a reply.
+      const messages = [
+        { role: 'system', content: systemPrompt({ user, limits, usual }) },
+        ...trimHistory(convo.messages),
+        { role: 'system', content: 'Stop calling tools. In two sentences, tell the user what you found so far and what they could change (price, cuisine or time) to get a match.' },
+      ];
+      const out = await chat({ messages, tools: [], onToken: (t) => emit({ type: 'token', text: t }) }).catch(() => null);
+      reply = out?.content || 'Sorry, I could not finish that. Could you say it another way?';
+      if (out) {
+        usage.prompt_tokens += out.usage.prompt_tokens || 0;
+        usage.completion_tokens += out.usage.completion_tokens || 0;
+      }
+      convo.messages.push({ role: 'assistant', content: reply });
+    }
   } finally {
     await tools.close();
     await saveConversation(dbUser.id, convo);

@@ -28,7 +28,7 @@ before(async () => {
   t = await startApp();
 });
 after(async () => {
-  await t.close();
+  await t?.close();
   llm.close();
 });
 
