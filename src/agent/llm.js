@@ -12,13 +12,24 @@ export function costUsd(usage) {
   return (usage.prompt_tokens * priceInputPerM + usage.completion_tokens * priceOutputPerM) / 1e6;
 }
 
+// Free tiers rate-limit hard; wait and retry on 429/503 instead of failing the user's turn.
+async function fetchWithRetry(url, init, attempts = 4) {
+  for (let i = 0; ; i++) {
+    const res = await fetch(url, init);
+    if ((res.status !== 429 && res.status !== 503) || i >= attempts - 1) return res;
+    const retryAfter = Number(res.headers.get('retry-after')) || 2 ** i * 4;
+    await res.body?.cancel();
+    await new Promise((r) => setTimeout(r, Math.min(retryAfter, 30) * 1000));
+  }
+}
+
 /**
  * One model call. Streams text through onToken and returns the full message plus token usage.
  * @returns {Promise<{content: string, tool_calls: object[], usage: {prompt_tokens:number, completion_tokens:number}}>}
  */
 export async function chat({ messages, tools, onToken = () => {}, signal }) {
   if (!llmConfigured()) throw new Error('LLM_API_KEY is not set on the server');
-  const res = await fetch(`${config.llm.baseUrl}chat/completions`, {
+  const res = await fetchWithRetry(`${config.llm.baseUrl}chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${config.llm.apiKey}` },
     body: JSON.stringify({
