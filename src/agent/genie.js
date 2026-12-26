@@ -51,6 +51,23 @@ function trimHistory(messages) {
   return messages.slice(start);
 }
 
+// Some providers (Gemini's OpenAI-compatible API among them) accept only a subset of JSON Schema.
+// Keep the parts every provider understands: types, properties, required, enums, items, ranges, descriptions.
+const SCHEMA_KEYS = new Set(['type', 'properties', 'required', 'description', 'enum', 'items', 'minimum', 'maximum']);
+export function cleanSchema(schema) {
+  if (Array.isArray(schema)) return schema.map(cleanSchema);
+  if (!schema || typeof schema !== 'object') return schema;
+  const out = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (!SCHEMA_KEYS.has(k)) continue;
+    if (k === 'properties') out.properties = Object.fromEntries(Object.entries(v).map(([name, sub]) => [name, cleanSchema(sub)]));
+    else if (k === 'items') out.items = cleanSchema(v);
+    else out[k] = v;
+  }
+  if (out.type === 'object' && !out.properties) out.properties = {};
+  return out;
+}
+
 async function connectTools(user) {
   const server = createMcpServer(user);
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -58,7 +75,7 @@ async function connectTools(user) {
   const client = new Client({ name: 'genie', version: '1.0.0' });
   await client.connect(clientSide);
   const { tools } = await client.listTools();
-  const llmTools = tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
+  const llmTools = tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: cleanSchema(t.inputSchema) } }));
   return { client, llmTools, close: async () => { await client.close(); await server.close(); } };
 }
 

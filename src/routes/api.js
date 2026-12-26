@@ -118,7 +118,8 @@ api.post('/chat', auth, rateLimit(40, 60_000), wrap(async (req, res) => {
     await runTurn({ user: req.user, conversationId: conversation_id, text: message, emit: send });
   } catch (e) {
     console.error('chat failed', e);
-    send({ type: 'error', message: e.code ? e.message : 'Genie hit an error. Please try again.' });
+    const llmError = String(e.message || '').startsWith('LLM request failed');
+    send({ type: 'error', message: e.code || llmError ? e.message : 'Genie hit an error. Please try again.' });
   }
   res.end();
 }));
