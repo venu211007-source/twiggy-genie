@@ -43,9 +43,19 @@ const CartItem = z.looseObject({
   prep_minutes: z.number(),
 });
 
+const CartPart = z.looseObject({
+  restaurant: Restaurant,
+  items: z.array(CartItem),
+  subtotal: z.number(),
+  delivery_fee: z.number(),
+  total: z.number(),
+  eta_minutes: z.number(),
+});
+
 const Cart = {
   items: z.array(CartItem),
-  restaurant: Restaurant.nullable(),
+  restaurant: Restaurant.nullable().describe('The first restaurant in the cart; see restaurants for all of them'),
+  restaurants: z.array(CartPart).describe('One entry per restaurant; each becomes its own order and delivery'),
   subtotal: z.number(),
   delivery_fee: z.number(),
   total: z.number(),
@@ -66,6 +76,9 @@ const Order = {
   timeline: z.array(z.looseObject({ status: z.string(), at: z.string(), done: z.boolean() })),
   expected_delivery_at: z.string().optional(),
   can_cancel: z.boolean(),
+  orders: z.array(z.looseObject({ order_id: z.string(), restaurant: z.looseObject({ id: z.string(), name: z.string() }), total: z.number(), status: z.string() })).optional()
+    .describe('place_order only: every order created, one per restaurant'),
+  order_count: z.number().optional(),
 };
 
 export const TOOLS = [
@@ -111,12 +124,12 @@ export const TOOLS = [
     name: 'add_to_cart',
     title: 'Add to cart',
     description:
-      'Add a dish to the cart (mode "add"), or set its exact quantity (mode "set"; quantity 0 removes it). Refuses dishes that break the user\'s diet or contain their allergens, and dishes from closed restaurants.',
+      'Add a dish to the cart (mode "add"), or set its exact quantity (mode "set"; quantity 0 removes it). Refuses dishes that break the user\'s diet or contain their allergens, and dishes from closed restaurants. The cart can hold several restaurants; each becomes its own order at checkout.',
     input: {
       dish_id: z.string().describe('e.g. D0001'),
       quantity: z.number().int().min(0).max(50).optional().describe('Default 1'),
       mode: z.enum(['add', 'set']).optional(),
-      replace_cart: z.boolean().optional().describe('Only after the user agrees to drop items from another restaurant'),
+      replace_cart: z.boolean().optional().describe('Empties the cart before adding. Only when the user asks to start over; adding from another restaurant keeps the cart.'),
     },
     output: Cart,
     handler: (user, args) => addToCart(user, args),
@@ -140,6 +153,7 @@ export const TOOLS = [
       confirmation_id: z.string(),
       expires_at: z.string(),
       restaurant: Restaurant,
+      orders: z.array(CartPart).describe('One entry per restaurant; place_order creates one order for each'),
       items: z.array(CartItem),
       subtotal: z.number(),
       delivery_fee: z.number(),
@@ -156,7 +170,7 @@ export const TOOLS = [
     name: 'place_order',
     title: 'Place order',
     description:
-      'Place the order. Requires the confirmation_id from preview_order; fails if it is missing, expired, already used, or the cart changed. Totals above ₹2,000 also need high_value_ack: true after a second confirmation.',
+      'Place the order (one order per restaurant in the cart). Requires the confirmation_id from preview_order; fails if it is missing, expired, already used, or the cart changed. Totals above ₹2,000 also need high_value_ack: true after a second confirmation.',
     annotations: { destructiveHint: false, idempotentHint: false },
     input: { confirmation_id: z.string(), high_value_ack: z.boolean().optional() },
     output: Order,

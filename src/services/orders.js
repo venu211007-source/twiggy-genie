@@ -22,8 +22,10 @@ function cartHash(cart) {
 export async function previewOrder(user, { address } = {}) {
   const cart = await viewCart(user);
   if (cart.empty) throw new AppError('CART_EMPTY', 'The cart is empty. Add dishes first.', 422);
+  for (const part of cart.restaurants) {
+    if (!getRestaurant(part.restaurant.id).is_open) throw new AppError('RESTAURANT_CLOSED', `${part.restaurant.name} is closed and can't take orders right now. Remove its dishes first.`, 422);
+  }
   const restaurant = getRestaurant(cart.restaurant.id);
-  if (!restaurant.is_open) throw new AppError('RESTAURANT_CLOSED', `${restaurant.name} is closed and can't take orders right now.`, 422);
   // Re-check every line: the profile could have changed since the dish was added.
   // Friends' dishes in a group order are checked against each friend's own diet and allergies.
   const friends = new Map((await groupLines(user.id)).lines.map((l) => [l.group_item_id, l.member_profile]));
@@ -44,6 +46,8 @@ export async function previewOrder(user, { address } = {}) {
     confirmation_id: id,
     expires_at: expiresAt.toISOString(),
     restaurant: cart.restaurant,
+    // One entry per restaurant: each is placed as its own order with its own delivery.
+    orders: cart.restaurants.map((r) => ({ restaurant: r.restaurant, items: r.items, subtotal: r.subtotal, delivery_fee: r.delivery_fee, total: r.total, eta_minutes: r.eta_minutes })),
     items: cart.items,
     subtotal: cart.subtotal,
     delivery_fee: cart.delivery_fee,
@@ -54,7 +58,9 @@ export async function previewOrder(user, { address } = {}) {
     requires_high_value_ack: highValue,
     next_step: highValue
       ? `Show this preview. The total is above ₹${config.rules.highValueThreshold}, so the user must confirm twice; place_order needs high_value_ack: true.`
-      : 'Show this preview to the user and wait for an explicit yes before calling place_order.',
+      : cart.restaurants.length > 1
+        ? `Show this preview. It has ${cart.restaurants.length} restaurants, so it becomes ${cart.restaurants.length} separate orders with separate deliveries; say so, then wait for an explicit yes before place_order.`
+        : 'Show this preview to the user and wait for an explicit yes before calling place_order.',
   };
 }
 
@@ -67,8 +73,9 @@ export async function placeOrder(user, { confirmation_id, high_value_ack = false
 
   const cart = await viewCart(user);
   if (cart.empty || cartHash(cart) !== conf.cart_hash) throw new AppError('CART_CHANGED', 'The cart changed after the preview. Call preview_order again and re-confirm.', 409);
-  const restaurant = getRestaurant(conf.restaurant_id);
-  if (!restaurant.is_open) throw new AppError('RESTAURANT_CLOSED', `${restaurant.name} is closed and can't take orders right now.`, 422);
+  for (const part of cart.restaurants) {
+    if (!getRestaurant(part.restaurant.id).is_open) throw new AppError('RESTAURANT_CLOSED', `${part.restaurant.name} is closed and can't take orders right now.`, 422);
+  }
   if (conf.total > config.rules.highValueThreshold && high_value_ack !== true) {
     throw new AppError('HIGH_VALUE_ACK_REQUIRED', `The total ₹${conf.total} is above ₹${config.rules.highValueThreshold}. Ask the user to confirm again, then call place_order with high_value_ack: true.`, 422);
   }
@@ -77,17 +84,25 @@ export async function placeOrder(user, { confirmation_id, high_value_ack = false
   const claimed = await query('UPDATE confirmations SET used_at = now() WHERE id = $1 AND used_at IS NULL RETURNING id', [conf.id]);
   if (!claimed.length) throw new AppError('CONFIRMATION_USED', 'This confirmation id was already used.', 409);
 
-  const orderId = `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
-  const prep = Math.max(...cart.items.map((i) => i.prep_minutes));
-  await query(
-    `INSERT INTO orders (id, user_id, restaurant_id, confirmation_id, items, subtotal, delivery_fee, total, address, prep_minutes, eta_minutes)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-    [orderId, user.id, restaurant.id, conf.id, JSON.stringify(cart.items), cart.subtotal, cart.delivery_fee, cart.total, conf.address, prep, cart.eta_minutes],
-  );
+  // One order per restaurant, all from this one confirmation.
+  const orderIds = [];
+  for (const part of cart.restaurants) {
+    const orderId = `ORD-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const prep = Math.max(...part.items.map((i) => i.prep_minutes));
+    await query(
+      `INSERT INTO orders (id, user_id, restaurant_id, confirmation_id, items, subtotal, delivery_fee, total, address, prep_minutes, eta_minutes)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [orderId, user.id, part.restaurant.id, conf.id, JSON.stringify(part.items), part.subtotal, part.delivery_fee, part.total, conf.address, prep, part.eta_minutes],
+    );
+    orderIds.push(orderId);
+  }
   await query('DELETE FROM cart_items WHERE user_id = $1', [user.id]);
   await clearGroupItems(user.id);
   await markGroupOrdered(user.id);
-  return trackOrder(user, { order_id: orderId });
+  const orders = [];
+  for (const id of orderIds) orders.push(await trackOrder(user, { order_id: id }));
+  // The first order's fields stay at the top level for clients that expect one order.
+  return { ...orders[0], orders, order_count: orders.length };
 }
 
 // The simulator. Instead of a background job, status is worked out from how long ago the order

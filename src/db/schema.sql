@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS orders (
   id              TEXT PRIMARY KEY,
   user_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   restaurant_id   TEXT NOT NULL REFERENCES restaurants(id),
-  confirmation_id TEXT NOT NULL UNIQUE REFERENCES confirmations(id),
+  confirmation_id TEXT NOT NULL REFERENCES confirmations(id), -- one confirmation can place several orders (one per restaurant)
   items           JSONB NOT NULL,
   subtotal        INTEGER NOT NULL,
   delivery_fee    INTEGER NOT NULL,
@@ -87,6 +87,10 @@ CREATE TABLE IF NOT EXISTS conversations (
   state      JSONB NOT NULL DEFAULT '{}',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Older databases made confirmation_id unique; a multi-restaurant cart now places one order per restaurant.
+ALTER TABLE orders DROP CONSTRAINT IF EXISTS orders_confirmation_id_key;
+CREATE INDEX IF NOT EXISTS orders_confirmation_idx ON orders(confirmation_id);
 
 -- Group orders (bonus): the host shares a link; friends add dishes from one restaurant to the host's order.
 CREATE TABLE IF NOT EXISTS groups (

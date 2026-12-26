@@ -211,3 +211,9 @@ fieldset input { display: none; }
 .suggest-cards { margin-left: 0; }
 .rcard.mini { flex-basis: 210px; }
 .rcard.mini .cover { height: 64px; font-size: 34px; }
+
+.multi-note { background: #fff7e6; color: #8a5a00; border-radius: 10px; padding: 8px 10px; font-size: 13px; margin-bottom: 8px; }
+.cart-rest + .citem { margin-top: 2px; }
+.citem + .cart-rest { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line, #e5e7eb); }
+.psub { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 0 2px; }
+.psub:first-child { margin-top: 0; }

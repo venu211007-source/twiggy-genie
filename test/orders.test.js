@@ -104,3 +104,45 @@ test('a free-text query with no name match falls back to the other filters', asy
   assert.ok(res.body.count > 0);
   for (const r of res.body.restaurants) for (const d of r.top_dishes) assert.ok(d.jain_friendly && d.veg_type === 'veg');
 });
+
+test('a cart keeps dishes from two restaurants and places one order for each, with the right names', async () => {
+  const token = await t.evalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru' });
+  const open = (await t.call('GET', '/api/restaurants?limit=20', null, token)).body.restaurants.filter((r) => r.is_open);
+  const [a, b] = open;
+  const dishA = await firstAllowed(token, a.id);
+  const dishB = await firstAllowed(token, b.id);
+  await t.call('POST', '/api/cart/items', { dish_id: dishA.id }, token);
+  const cart = (await t.call('POST', '/api/cart/items', { dish_id: dishB.id }, token)).body;
+  assert.equal(cart.items.length, 2, 'adding from a second restaurant keeps the first dish');
+  assert.deepEqual(cart.restaurants.map((r) => r.restaurant.name).sort(), [a.name, b.name].sort());
+
+  const preview = (await t.call('POST', '/api/orders/preview', {}, token)).body;
+  assert.equal(preview.orders.length, 2);
+  assert.equal(preview.total, dishA.price + dishB.price + preview.delivery_fee);
+  const placed = await t.call('POST', '/api/orders', { confirmation_id: preview.confirmation_id }, token);
+  assert.equal(placed.status, 201);
+  assert.equal(placed.body.order_count, 2);
+
+  const orders = (await t.call('GET', '/api/orders', null, token)).body;
+  assert.equal(orders.length, 2);
+  const byRestaurant = Object.fromEntries(orders.map((o) => [o.restaurant.id, o]));
+  assert.equal(byRestaurant[a.id].restaurant.name, a.name);
+  assert.equal(byRestaurant[b.id].restaurant.name, b.name);
+  assert.deepEqual(byRestaurant[a.id].items.map((i) => i.dish_id), [dishA.id]);
+  assert.deepEqual(byRestaurant[b.id].items.map((i) => i.dish_id), [dishB.id]);
+  assert.ok((await t.call('GET', '/api/cart', null, token)).body.empty);
+
+  // The confirmation is still single use, even though it placed two orders.
+  const again = await t.call('POST', '/api/orders', { confirmation_id: preview.confirmation_id }, token);
+  assert.equal(again.body.error.code, 'CONFIRMATION_USED');
+});
+
+test('replace_cart starts over with only the new dish', async () => {
+  const token = await t.evalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru' });
+  const open = (await t.call('GET', '/api/restaurants?limit=20', null, token)).body.restaurants.filter((r) => r.is_open);
+  const dishA = await firstAllowed(token, open[0].id);
+  const dishB = await firstAllowed(token, open[1].id);
+  await t.call('POST', '/api/cart/items', { dish_id: dishA.id }, token);
+  const cart = (await t.call('POST', '/api/cart/items', { dish_id: dishB.id, replace_cart: true }, token)).body;
+  assert.deepEqual(cart.items.map((i) => i.dish_id), [dishB.id]);
+});

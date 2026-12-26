@@ -137,16 +137,21 @@ function renderCart(cart) {
     $('#cart-bar').classList.add('hidden');
     return;
   }
-  const c = cuisine(cart.restaurant.cuisine);
   const count = cart.items.reduce((s, i) => s + i.quantity, 0);
-  el.innerHTML = `
-    <div class="cart-rest"><span class="em" style="background:${c.bg}">${c.e}</span><div><b>${esc(cart.restaurant.name)}</b><span class="muted small">${esc(cart.restaurant.cuisine)} · ⏱ ${cart.eta_minutes} min</span></div></div>
-    ${cart.items.map((i) => i.added_by
-      ? `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}<small class="muted"> · ${i.quantity} for ${esc(i.added_by)}</small></span>
+  const parts = cart.restaurants?.length ? cart.restaurants : [{ restaurant: cart.restaurant, items: cart.items, eta_minutes: cart.eta_minutes }];
+  const itemRow = (i) => i.added_by
+    ? `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}<small class="muted"> · ${i.quantity} for ${esc(i.added_by)}</small></span>
         <button class="x" data-gremove="${i.group_item_id}" title="Remove">✕</button><span class="price">₹${i.line_total}</span></div>`
-      : `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}</span>
+    : `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}</span>
       <span class="stepper"><button data-dish="${i.dish_id}" data-q="${i.quantity - 1}" aria-label="Remove one">−</button><span>${i.quantity}</span><button data-dish="${i.dish_id}" data-q="${i.quantity + 1}" aria-label="Add one">+</button></span>
-      <span class="price">₹${i.line_total}</span></div>`).join('')}
+      <span class="price">₹${i.line_total}</span></div>`;
+  el.innerHTML = `
+    ${parts.length > 1 ? `<div class="multi-note">🛵 ${parts.length} restaurants: they arrive as ${parts.length} separate orders.</div>` : ''}
+    ${parts.map((p) => {
+      const c = cuisine(p.restaurant.cuisine);
+      return `<div class="cart-rest"><span class="em" style="background:${c.bg}">${c.e}</span><div><b>${esc(p.restaurant.name)}</b><span class="muted small">${esc(p.restaurant.cuisine)} · ⏱ ${p.eta_minutes} min</span></div></div>
+      ${p.items.map(itemRow).join('')}`;
+    }).join('')}
     <div class="line"><span class="muted">Item total</span><span>₹${cart.subtotal}</span></div>
     <div class="line"><span class="muted">Delivery</span><span>${cart.delivery_fee ? `₹${cart.delivery_fee}` : '<b style="color:var(--veg)">FREE</b>'}</span></div>
     <div class="line total"><span>To pay</span><span>₹${cart.total}</span></div>
@@ -183,10 +188,7 @@ async function addDish(dishId, button) {
     toast('Added to cart');
     if (button) { button.textContent = '✓'; setTimeout(() => { button.textContent = 'ADD'; }, 1200); }
   } catch (e) {
-    if (e.code === 'CART_HAS_OTHER_RESTAURANT' && confirm('Your cart has dishes from another restaurant. Start a new cart with this dish?')) {
-      renderCart(await api('/cart/items', { method: 'POST', body: { dish_id: dishId, quantity: 1, replace_cart: true } }));
-      toast('Started a new cart');
-    } else if (e.code !== 'CART_HAS_OTHER_RESTAURANT') toast(e.message);
+    toast(e.message);
   }
 }
 
@@ -282,14 +284,17 @@ function addCards(html) {
 function addPreview(p) {
   const div = document.createElement('div');
   div.className = 'preview';
-  div.innerHTML = `<div class="ph"><b>Your bill</b><div class="small">${esc(p.restaurant.name)} · ⏱ ${p.eta_minutes} min</div></div>
-    <div class="pb">${p.items.map((i) => `<div class="line"><span>${vmark(i.veg_type)} ${i.quantity} × ${esc(i.name)}</span><span>₹${i.line_total}</span></div>`).join('')}
+  const parts = p.orders?.length ? p.orders : [{ restaurant: p.restaurant, items: p.items, eta_minutes: p.eta_minutes }];
+  const many = parts.length > 1;
+  div.innerHTML = `<div class="ph"><b>Your bill</b><div class="small">${many ? `${parts.length} restaurants · ${parts.length} separate deliveries` : `${esc(p.restaurant.name)} · ⏱ ${p.eta_minutes} min`}</div></div>
+    <div class="pb">${parts.map((o) => `${many ? `<div class="psub"><b>${esc(o.restaurant.name)}</b><span class="muted small">⏱ ${o.eta_minutes} min</span></div>` : ''}
+      ${o.items.map((i) => `<div class="line"><span>${vmark(i.veg_type)} ${i.quantity} × ${esc(i.name)}${i.added_by ? ` <small class="muted">for ${esc(i.added_by)}</small>` : ''}</span><span>₹${i.line_total}</span></div>`).join('')}`).join('')}
     <div class="line"><span class="muted">Delivery</span><span>${p.delivery_fee ? `₹${p.delivery_fee}` : 'FREE'}</span></div>
     <div class="line total"><span>To pay</span><span>₹${p.total}</span></div>
     <div class="small muted">📍 ${esc(p.deliver_to)}</div>
     ${p.requires_high_value_ack ? '<div class="warn">This order is above ₹2,000, so Genie will ask you to confirm twice.</div>' : ''}
     ${p.over_budget ? '<div class="warn">This is above your usual budget.</div>' : ''}</div>
-    <div class="actions"><button class="primary" data-say="Yes, place the order">Place order</button><button class="secondary" data-edit="1">Change</button></div>`;
+    <div class="actions"><button class="primary" data-say="Yes, place the order">${many ? `Place ${parts.length} orders` : 'Place order'}</button><button class="secondary" data-edit="1">Change</button></div>`;
   $('#messages').append(div);
   scrollDown();
 }

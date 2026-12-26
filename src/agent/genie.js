@@ -114,11 +114,14 @@ async function gate({ name, args, user, limits, state, userText }) {
       }
       if (limits.maxTotal) {
         const cart = await viewCart(user);
-        const sameRestaurant = cart.empty || cart.restaurant.id === dish.restaurant_id || args.replace_cart;
-        const base = !sameRestaurant || args.replace_cart ? 0 : cart.items.filter((i) => i.dish_id !== dish.id).reduce((s, i) => s + i.line_total, 0);
-        const existingQty = cart.items.find((i) => i.dish_id === dish.id)?.quantity || 0;
+        // The cart keeps dishes from every restaurant (unless replace_cart empties it), and each
+        // restaurant adds its own delivery fee, so the limit is checked against the whole cart.
+        const others = args.replace_cart ? [] : cart.items.filter((i) => i.dish_id !== dish.id || i.added_by);
+        const base = others.reduce((s, i) => s + i.line_total, 0);
+        const existingQty = args.replace_cart ? 0 : cart.items.find((i) => i.dish_id === dish.id && !i.added_by)?.quantity || 0;
         const newQty = args.mode === 'set' ? qty : existingQty + qty;
-        const total = base + dish.price * newQty + config.rules.deliveryFee;
+        const restaurantCount = new Set([...others.map((i) => i.restaurant_id), ...(newQty > 0 ? [dish.restaurant_id] : [])]).size;
+        const total = base + dish.price * newQty + config.rules.deliveryFee * restaurantCount;
         if (total > limits.maxTotal) return { block: gateError('OVER_PRICE_LIMIT', `That makes the total ₹${total} with delivery; the user's limit is ₹${limits.maxTotal}. Pick something cheaper or fewer.`) };
       }
     }
@@ -132,6 +135,7 @@ function summarise(name, data) {
   if (name === 'get_menu') return `${data.dishes?.length} dishes, ${data.allowed_count} fit your profile`;
   if (name === 'add_to_cart' || name === 'view_cart') return `${data.items?.length || 0} items, total ₹${data.total}`;
   if (name === 'preview_order') return `preview ₹${data.total}, id ${data.confirmation_id}`;
+  if (name === 'place_order' && data.order_count > 1) return `${data.order_count} orders: ${data.orders.map((o) => o.order_id).join(', ')}`;
   if (['place_order', 'track_order', 'cancel_order'].includes(name)) return `${data.order_id}: ${data.status}`;
   return '';
 }
