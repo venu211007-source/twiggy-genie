@@ -8,7 +8,7 @@ export const config = {
   llm: {
     baseUrl: (process.env.LLM_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/').replace(/\/?$/, '/'),
     apiKey: process.env.LLM_API_KEY || '',
-    model: process.env.LLM_MODEL || 'gemini-2.5-flash',
+    model: process.env.LLM_MODEL || 'gemini-3.5-flash-lite',
     priceInputPerM: num(process.env.LLM_PRICE_INPUT_PER_M, 0.3),
     priceOutputPerM: num(process.env.LLM_PRICE_OUTPUT_PER_M, 2.5),
   },
