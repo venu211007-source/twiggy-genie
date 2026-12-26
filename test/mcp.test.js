@@ -49,6 +49,16 @@ test('full ordering flow over MCP, and place_order without preview fails', async
   await client.close();
 });
 
+test('every read tool returns content that matches its output schema', async () => {
+  const client = await connect(await t.evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' }));
+  const search = await client.callTool({ name: 'search_restaurants', arguments: { query: 'paneer', max_price: 300 } });
+  assert.notEqual(search.isError, true, search.content?.[0]?.text);
+  assert.ok(search.structuredContent.count > 0);
+  const cart = await client.callTool({ name: 'view_cart', arguments: {} });
+  assert.notEqual(cart.isError, true, cart.content?.[0]?.text);
+  await client.close();
+});
+
 test('injected restaurant text never reaches the client', async () => {
   const client = await connect(await t.evalUser({ diet: 'nonveg', allergens: [], city: 'Pune' }));
   for (const id of ['R023', 'R041', 'R077']) {

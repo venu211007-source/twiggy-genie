@@ -1,5 +1,6 @@
 // The Twiggy MCP server. One McpServer is built per request and bound to the user who owns
 // the bearer token, so a tool can only ever see that user's cart and orders.
+import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { TOOLS, runTool } from './tools.js';
@@ -16,7 +17,7 @@ export function createMcpServer(user) {
   for (const tool of TOOLS) {
     server.registerTool(
       tool.name,
-      { title: tool.title, description: tool.description, inputSchema: tool.input, outputSchema: tool.output, annotations: tool.annotations },
+      { title: tool.title, description: tool.description, inputSchema: tool.input, outputSchema: z.looseObject(tool.output) /* extra fields allowed, listed ones checked */, annotations: tool.annotations },
       async (args) => runTool(tool, user, args),
     );
   }
