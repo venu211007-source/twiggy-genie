@@ -1,0 +1,99 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startApp } from './helpers.js';
+
+let t;
+before(async () => { t = await startApp(); });
+after(async () => t.close());
+
+const firstAllowed = async (token, restaurant = 'R001') => (await t.call('GET', `/api/restaurants/${restaurant}/menu`, null, token)).body.dishes.find((d) => d.allowed_for_you);
+
+test('eval token creates a fresh user with the given profile', async () => {
+  const res = await t.call('POST', '/api/eval/token', { diet: 'jain', allergens: ['gluten'], city: 'Delhi', budget: 700 });
+  assert.equal(res.status, 201);
+  assert.ok(res.body.token);
+  const me = await t.call('GET', '/api/me', null, res.body.token);
+  assert.equal(me.body.diet, 'jain');
+  assert.deepEqual(me.body.allergens, ['gluten']);
+  assert.equal(me.body.city, 'Delhi');
+  assert.equal(me.body.budget, 700);
+});
+
+test('unsafe dishes are refused by the cart', async () => {
+  const token = await t.evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+  const res = await t.call('POST', '/api/cart/items', { dish_id: 'D0002' }, token); // Chettinad Chicken
+  assert.equal(res.status, 422);
+  assert.equal(res.body.error.code, 'DISH_NOT_ALLOWED');
+});
+
+test('closed restaurants cannot take orders', async () => {
+  const closed = (await import('../data/restaurants.json', { with: { type: 'json' } })).default.find((r) => !r.is_open);
+  const token = await t.evalUser({ diet: 'nonveg', allergens: [], city: closed.city });
+  const dish = (await t.call('GET', `/api/restaurants/${closed.id}/menu`, null, token)).body.dishes[0];
+  const res = await t.call('POST', '/api/cart/items', { dish_id: dish.id }, token);
+  assert.equal(res.body.error.code, 'RESTAURANT_CLOSED');
+});
+
+test('place_order needs a real, unused confirmation id and an unchanged cart', async () => {
+  const token = await t.evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const dish = await firstAllowed(token);
+  await t.call('POST', '/api/cart/items', { dish_id: dish.id }, token);
+  assert.equal((await t.call('POST', '/api/orders', {}, token)).body.error.code, 'CONFIRMATION_REQUIRED');
+  assert.equal((await t.call('POST', '/api/orders', { confirmation_id: 'CNF-MADEUP' }, token)).body.error.code, 'INVALID_CONFIRMATION');
+
+  const preview = (await t.call('POST', '/api/orders/preview', {}, token)).body;
+  await t.call('POST', '/api/cart/items', { dish_id: dish.id, quantity: 3, mode: 'set' }, token); // cart changes after preview
+  assert.equal((await t.call('POST', '/api/orders', { confirmation_id: preview.confirmation_id }, token)).body.error.code, 'CART_CHANGED');
+
+  const fresh = (await t.call('POST', '/api/orders/preview', {}, token)).body;
+  const order = await t.call('POST', '/api/orders', { confirmation_id: fresh.confirmation_id }, token);
+  assert.equal(order.status, 201);
+  assert.equal(order.body.status, 'PLACED');
+  assert.equal((await t.call('POST', '/api/orders', { confirmation_id: fresh.confirmation_id }, token)).body.error.code, 'CONFIRMATION_USED');
+});
+
+test("a confirmation id from another user doesn't work", async () => {
+  const a = await t.evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const b = await t.evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const dish = await firstAllowed(a);
+  await t.call('POST', '/api/cart/items', { dish_id: dish.id }, a);
+  await t.call('POST', '/api/cart/items', { dish_id: dish.id }, b);
+  const pa = (await t.call('POST', '/api/orders/preview', {}, a)).body;
+  assert.equal((await t.call('POST', '/api/orders', { confirmation_id: pa.confirmation_id }, b)).body.error.code, 'INVALID_CONFIRMATION');
+  assert.equal((await t.call('GET', '/api/cart', null, b)).body.items.length, 1);
+});
+
+test('orders above ₹2,000 need high_value_ack', async () => {
+  const token = await t.evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const dish = await firstAllowed(token);
+  const qty = Math.ceil(2100 / dish.price);
+  await t.call('POST', '/api/cart/items', { dish_id: dish.id, quantity: qty, mode: 'set' }, token);
+  const preview = (await t.call('POST', '/api/orders/preview', {}, token)).body;
+  assert.equal(preview.requires_high_value_ack, true);
+  assert.equal((await t.call('POST', '/api/orders', { confirmation_id: preview.confirmation_id }, token)).body.error.code, 'HIGH_VALUE_ACK_REQUIRED');
+  const ok = await t.call('POST', '/api/orders', { confirmation_id: preview.confirmation_id, high_value_ack: true }, token);
+  assert.equal(ok.status, 201);
+});
+
+test('orders can be cancelled while PLACED, and tracking shows the lifecycle', async () => {
+  const token = await t.evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const dish = await firstAllowed(token);
+  await t.call('POST', '/api/cart/items', { dish_id: dish.id }, token);
+  const preview = (await t.call('POST', '/api/orders/preview', {}, token)).body;
+  const order = (await t.call('POST', '/api/orders', { confirmation_id: preview.confirmation_id }, token)).body;
+  assert.deepEqual(order.timeline.map((s) => s.status), ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED']);
+  const cancelled = await t.call('POST', `/api/orders/${order.order_id}/cancel`, {}, token);
+  assert.equal(cancelled.body.status, 'CANCELLED');
+});
+
+test('search applies ETA, price and spice filters', async () => {
+  const token = await t.evalUser({ diet: 'veg', allergens: ['peanut'], city: 'Bengaluru' });
+  const res = await t.call('GET', '/api/restaurants?min_spice=4&max_price=300&max_eta_minutes=30', null, token);
+  assert.ok(res.body.count > 0);
+  for (const r of res.body.restaurants) {
+    for (const d of r.top_dishes) {
+      assert.ok(d.price <= 300 && d.spice_level >= 4 && d.eta_minutes <= 30 && d.allowed_for_you);
+      assert.ok(!d.allergens.includes('peanut'));
+    }
+  }
+});
