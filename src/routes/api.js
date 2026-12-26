@@ -124,7 +124,14 @@ api.post('/chat', auth, rateLimit(40, 60_000), wrap(async (req, res) => {
   if (!message || !String(message).trim()) throw new AppError('EMPTY_MESSAGE', 'message is required');
   if (!llmConfigured()) throw new AppError('LLM_NOT_CONFIGURED', 'The server has no LLM_API_KEY set yet', 503);
   const stream = req.query.stream !== '0';
-  if (!stream) return res.json(await runTurn({ user: req.user, conversationId: conversation_id, text: message }));
+  if (!stream) {
+    try {
+      return res.json(await runTurn({ user: req.user, conversationId: conversation_id, text: message }));
+    } catch (e) {
+      if (e.code === 'LLM_QUOTA') throw new AppError('LLM_QUOTA', e.message, 503);
+      throw e;
+    }
+  }
 
   res.set({ 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive', 'x-accel-buffering': 'no' });
   res.flushHeaders();
@@ -133,8 +140,10 @@ api.post('/chat', auth, rateLimit(40, 60_000), wrap(async (req, res) => {
     await runTurn({ user: req.user, conversationId: conversation_id, text: message, emit: send });
   } catch (e) {
     console.error('chat failed', e);
-    const llmError = String(e.message || '').startsWith('LLM request failed');
-    send({ type: 'error', message: e.code || llmError ? e.message : 'Genie hit an error. Please try again.' });
+    const message = e.code === 'LLM_QUOTA' ? e.message
+      : String(e.message || '').startsWith('LLM request failed') ? 'Genie could not reach its AI model just now. Please try again.'
+      : 'Genie hit an error. Please try again.';
+    send({ type: 'error', message });
   }
   res.end();
 }));

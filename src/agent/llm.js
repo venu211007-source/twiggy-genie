@@ -13,14 +13,52 @@ export function costUsd(usage) {
 }
 
 // Free tiers rate-limit hard; wait and retry on 429/503 instead of failing the user's turn.
-async function fetchWithRetry(url, init, attempts = 4) {
+async function fetchWithRetry(url, init, attempts = 3) {
   for (let i = 0; ; i++) {
     const res = await fetch(url, init);
     if ((res.status !== 429 && res.status !== 503) || i >= attempts - 1) return res;
     const retryAfter = Number(res.headers.get('retry-after')) || 2 ** i * 4;
     await res.body?.cancel();
-    await new Promise((r) => setTimeout(r, Math.min(retryAfter, 30) * 1000));
+    await new Promise((r) => setTimeout(r, Math.min(retryAfter, 20) * 1000));
   }
+}
+
+/** Error thrown when every model is out of quota, so the app can say so in plain words. */
+export class LlmQuotaError extends Error {
+  constructor(detail) {
+    super('Genie has used up its free AI quota for now. Please try again in a little while.');
+    this.code = 'LLM_QUOTA';
+    this.detail = detail;
+  }
+}
+
+// Remembers which model last worked, so later turns don't keep hitting an exhausted one.
+let activeIndex = 0;
+const models = () => [config.llm.model, ...config.llm.fallbackModels.filter((m) => m !== config.llm.model)];
+
+async function requestCompletion(body, signal) {
+  const list = models();
+  let last = null;
+  for (let step = 0; step < list.length; step++) {
+    const index = (activeIndex + step) % list.length;
+    const res = await fetchWithRetry(`${config.llm.baseUrl}chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${config.llm.apiKey}` },
+      body: JSON.stringify({ ...body, model: list[index] }),
+      signal,
+    }, step === 0 ? 3 : 1);
+    if (res.ok && res.body) {
+      activeIndex = index;
+      return res;
+    }
+    const text = await res.text().catch(() => '');
+    last = { status: res.status, text };
+    // Out of quota (429) or model not offered to this key (404): move on to the next model.
+    if (res.status !== 429 && res.status !== 404) break;
+    console.warn(`model ${list[index]} unavailable (${res.status}), trying the next one`);
+  }
+  if (last?.status === 429) throw new LlmQuotaError(last.text.slice(0, 300));
+  throw new Error(`LLM request failed (${last?.status}): ${String(last?.text).slice(0, 300)}`);
 }
 
 /**
@@ -29,24 +67,14 @@ async function fetchWithRetry(url, init, attempts = 4) {
  */
 export async function chat({ messages, tools, onToken = () => {}, signal }) {
   if (!llmConfigured()) throw new Error('LLM_API_KEY is not set on the server');
-  const res = await fetchWithRetry(`${config.llm.baseUrl}chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${config.llm.apiKey}` },
-    body: JSON.stringify({
-      model: config.llm.model,
-      messages,
-      tools: tools?.length ? tools : undefined,
-      tool_choice: tools?.length ? 'auto' : undefined,
-      temperature: 0.2,
-      stream: true,
-      stream_options: { include_usage: true },
-    }),
-    signal,
-  });
-  if (!res.ok || !res.body) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`LLM request failed (${res.status}): ${text.slice(0, 300)}`);
-  }
+  const res = await requestCompletion({
+    messages,
+    tools: tools?.length ? tools : undefined,
+    tool_choice: tools?.length ? 'auto' : undefined,
+    temperature: 0.2,
+    stream: true,
+    stream_options: { include_usage: true },
+  }, signal);
 
   let content = '';
   const calls = []; // tool calls arrive in pieces; we glue them back together by index
