@@ -175,3 +175,41 @@ export function getMenu(user, restaurantId, { safe_only = false } = {}) {
     allowed_count: dishes.filter((d) => d.allowed_for_you).length,
   };
 }
+
+// Time-of-day suggestions (bonus): what fits the hour in India, filtered to the user's diet and allergies.
+const MEALS = [
+  { from: 6, to: 11, label: 'Breakfast', emoji: '🌅', cuisines: ['South Indian', 'Healthy'] },
+  { from: 11, to: 16, label: 'Lunch', emoji: '☀️', cuisines: ['North Indian', 'Biryani', 'South Indian', 'Healthy'] },
+  { from: 16, to: 19, label: 'Evening snacks', emoji: '☕', cuisines: ['Street Food', 'Chinese', 'Desserts'] },
+  { from: 19, to: 23, label: 'Dinner', emoji: '🌙', cuisines: ['North Indian', 'Biryani', 'Chinese', 'Seafood'] },
+  { from: 23, to: 30, label: 'Late night', emoji: '🦉', cuisines: ['Street Food', 'Desserts', 'Biryani', 'Chinese'] },
+];
+
+export function mealFor(date = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: 'numeric', hourCycle: 'h23' }).format(date));
+  const h = hour < 6 ? hour + 24 : hour;
+  return MEALS.find((m) => h >= m.from && h < m.to) || MEALS[0];
+}
+
+export function suggestions(user, { now = new Date(), limit = 6 } = {}) {
+  const meal = mealFor(now);
+  const picks = [];
+  for (const r of catalog().restaurants.values()) {
+    if (r.city !== user.city || !r.is_open || !meal.cuisines.includes(r.cuisine)) continue;
+    for (const d of r.dishes) {
+      const v = dishView(d, user, r);
+      if (v.allowed_for_you) picks.push({ ...v, restaurant: { id: r.id, name: r.name, cuisine: r.cuisine, rating: r.rating } });
+    }
+  }
+  // Highest rated first, faster delivery breaks ties; at most one dish per restaurant for variety.
+  picks.sort((a, b) => b.rating - a.rating || a.eta_minutes - b.eta_minutes);
+  const seen = new Set();
+  const out = [];
+  for (const p of picks) {
+    if (seen.has(p.restaurant.id)) continue;
+    seen.add(p.restaurant.id);
+    out.push(p);
+    if (out.length >= limit) break;
+  }
+  return { meal: meal.label, emoji: meal.emoji, dishes: out };
+}

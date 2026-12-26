@@ -6,17 +6,20 @@ import { deliveryEta } from '../lib/geo.js';
 import { config } from '../config.js';
 import { getDish, getRestaurant, restaurantSummary } from './catalog.js';
 import { AppError } from './errors.js';
+import { groupLines, clearGroupItems } from './groups.js';
 
 const MAX_QTY_PER_LINE = 50;
 
 export async function viewCart(user) {
   const rows = await query('SELECT dish_id, quantity FROM cart_items WHERE user_id = $1 ORDER BY dish_id', [user.id]);
-  if (!rows.length) return { items: [], restaurant: null, subtotal: 0, delivery_fee: 0, total: 0, eta_minutes: null, warnings: [], empty: true };
-  const items = rows.map((row) => {
+  const group = await groupLines(user.id); // dishes friends added through a group order link
+  if (!rows.length && !group.lines.length) return { items: [], restaurant: null, subtotal: 0, delivery_fee: 0, total: 0, eta_minutes: null, warnings: [], empty: true, group_code: group.group?.code || null };
+  const own = rows.map((row) => {
     const d = getDish(row.dish_id);
     return { dish_id: d.id, name: d.name, unit_price: d.price, quantity: row.quantity, line_total: d.price * row.quantity, veg_type: d.veg_type, spice_level: d.spice_level, prep_minutes: d.prep_minutes };
   });
-  const restaurant = getRestaurant(getDish(rows[0].dish_id).restaurant_id);
+  const items = [...own, ...group.lines.map(({ member_profile, ...l }) => l)];
+  const restaurant = getRestaurant(rows.length ? getDish(rows[0].dish_id).restaurant_id : group.group.restaurant_id);
   const subtotal = items.reduce((s, i) => s + i.line_total, 0);
   const delivery_fee = config.rules.deliveryFee;
   const total = subtotal + delivery_fee;
@@ -26,7 +29,7 @@ export async function viewCart(user) {
   if (!restaurant.is_open) warnings.push('RESTAURANT_CLOSED: this restaurant is closed and cannot take orders.');
   if (total > user.budget) warnings.push(`OVER_BUDGET: total ₹${total} is above your usual budget of ₹${user.budget}.`);
   if (total > config.rules.highValueThreshold) warnings.push(`HIGH_VALUE: total ₹${total} is above ₹${config.rules.highValueThreshold}; ordering needs an extra confirmation.`);
-  return { items, restaurant: restaurantSummary(restaurant), subtotal, delivery_fee, total, eta_minutes: eta.eta_minutes, warnings, empty: false };
+  return { items, restaurant: restaurantSummary(restaurant), subtotal, delivery_fee, total, eta_minutes: eta.eta_minutes, warnings, empty: false, group_code: group.group?.code || null };
 }
 
 /**
@@ -50,6 +53,10 @@ export async function addToCart(user, { dish_id, quantity = 1, mode = 'add', rep
   }
 
   const current = await query('SELECT c.dish_id, d.restaurant_id FROM cart_items c JOIN dishes d ON d.id = c.dish_id WHERE c.user_id = $1', [user.id]);
+  const group = await groupLines(user.id);
+  if (group.group && group.group.restaurant_id !== dish.restaurant_id && qty > 0) {
+    throw new AppError('GROUP_ORDER_OPEN', `You have a group order open for ${getRestaurant(group.group.restaurant_id).name}. Close it to order from another restaurant.`, 409);
+  }
   const otherRestaurant = current.find((c) => c.restaurant_id !== dish.restaurant_id);
   if (otherRestaurant && qty > 0) {
     if (!replace_cart) throw new AppError('CART_HAS_OTHER_RESTAURANT', 'Your cart has items from another restaurant. Ask the user, then call again with replace_cart: true to start a new cart.', 409);
@@ -71,5 +78,6 @@ export async function addToCart(user, { dish_id, quantity = 1, mode = 'add', rep
 
 export async function clearCart(user) {
   await query('DELETE FROM cart_items WHERE user_id = $1', [user.id]);
+  await clearGroupItems(user.id);
   return viewCart(user);
 }

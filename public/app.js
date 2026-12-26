@@ -116,12 +116,24 @@ document.addEventListener('click', (e) => {
 });
 
 // ---------- cart ----------
+function groupBox(cart) {
+  if (cart?.group_code) {
+    const url = `${location.origin}/g/${cart.group_code}`;
+    return `<div class="groupbox"><b>👥 Group order is open</b><div class="small muted">Friends add their own dishes from this link. Each pick is checked against their own diet and allergies.</div>
+      <div class="glink"><input readonly value="${esc(url)}" /><button class="secondary" data-copy="${esc(url)}">Copy</button></div>
+      <div class="gactions"><button class="link" data-share="${esc(url)}">Share link</button><button class="link danger" data-close-group="1">Close group</button></div></div>`;
+  }
+  return cart && !cart.empty ? '<button class="secondary block" data-start-group="1">👥 Order with friends</button>' : '';
+}
+
 function renderCart(cart) {
   state.cart = cart;
   const el = $('#cart');
   $('#clear-cart').classList.toggle('hidden', !cart || cart.empty);
+  clearInterval(state.groupPoll);
+  if (cart?.group_code) state.groupPoll = setInterval(refreshCart, 8000); // see friends' picks arrive
   if (!cart || cart.empty) {
-    el.innerHTML = '<div class="empty"><span class="big">🛍️</span>Your cart is empty.<br>Ask Genie, or tap Add on a dish.</div>';
+    el.innerHTML = '<div class="empty"><span class="big">🛍️</span>Your cart is empty.<br>Ask Genie, or tap Add on a dish.</div>' + groupBox(cart);
     $('#cart-bar').classList.add('hidden');
     return;
   }
@@ -129,14 +141,18 @@ function renderCart(cart) {
   const count = cart.items.reduce((s, i) => s + i.quantity, 0);
   el.innerHTML = `
     <div class="cart-rest"><span class="em" style="background:${c.bg}">${c.e}</span><div><b>${esc(cart.restaurant.name)}</b><span class="muted small">${esc(cart.restaurant.cuisine)} · ⏱ ${cart.eta_minutes} min</span></div></div>
-    ${cart.items.map((i) => `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}</span>
+    ${cart.items.map((i) => i.added_by
+      ? `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}<small class="muted"> · ${i.quantity} for ${esc(i.added_by)}</small></span>
+        <button class="x" data-gremove="${i.group_item_id}" title="Remove">✕</button><span class="price">₹${i.line_total}</span></div>`
+      : `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}</span>
       <span class="stepper"><button data-dish="${i.dish_id}" data-q="${i.quantity - 1}" aria-label="Remove one">−</button><span>${i.quantity}</span><button data-dish="${i.dish_id}" data-q="${i.quantity + 1}" aria-label="Add one">+</button></span>
       <span class="price">₹${i.line_total}</span></div>`).join('')}
     <div class="line"><span class="muted">Item total</span><span>₹${cart.subtotal}</span></div>
     <div class="line"><span class="muted">Delivery</span><span>${cart.delivery_fee ? `₹${cart.delivery_fee}` : '<b style="color:var(--veg)">FREE</b>'}</span></div>
     <div class="line total"><span>To pay</span><span>₹${cart.total}</span></div>
     ${cart.warnings.map((w) => `<div class="warn">⚠️ ${esc(w.split(':').slice(1).join(':').trim())}</div>`).join('')}
-    <button class="primary block checkout" id="checkout">Review order with Genie →</button>`;
+    <button class="primary block checkout" id="checkout">Review order with Genie →</button>
+    ${groupBox(cart)}`;
   $('#cart-bar').classList.remove('hidden');
   $('#cart-bar-text').textContent = `${count} item${count > 1 ? 's' : ''} · ₹${cart.total}`;
 }
@@ -145,8 +161,18 @@ $('#cart').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.id === 'checkout') { toggleSide(false); return send('Show me the order preview for my cart'); }
-  if (b.dataset.dish) {
-    try { renderCart(await api('/cart/items', { method: 'POST', body: { dish_id: b.dataset.dish, quantity: Number(b.dataset.q), mode: 'set' } })); } catch (err) { toast(err.message); }
+  try {
+    if (b.dataset.dish) renderCart(await api('/cart/items', { method: 'POST', body: { dish_id: b.dataset.dish, quantity: Number(b.dataset.q), mode: 'set' } }));
+    if (b.dataset.gremove) { await api(`/groups/current/items/${b.dataset.gremove}`, { method: 'DELETE' }); await refreshCart(); }
+    if (b.dataset.startGroup) { await api('/groups', { method: 'POST', body: {} }); await refreshCart(); toast('Group order started. Share the link with friends.'); }
+    if (b.dataset.closeGroup) { await api('/groups/current', { method: 'DELETE' }); await refreshCart(); toast('Group order closed'); }
+    if (b.dataset.copy) { await navigator.clipboard.writeText(b.dataset.copy); toast('Link copied'); }
+    if (b.dataset.share) {
+      if (navigator.share) await navigator.share({ title: 'Join my Twiggy group order', url: b.dataset.share });
+      else { await navigator.clipboard.writeText(b.dataset.share); toast('Link copied'); }
+    }
+  } catch (err) {
+    if (err.name !== 'AbortError') toast(err.message);
   }
 });
 $('#clear-cart').addEventListener('click', async () => renderCart(await api('/cart', { method: 'DELETE' })));
@@ -371,6 +397,24 @@ function speakText(text) {
   speechSynthesis.speak(u);
 }
 
+// ---------- time-of-day suggestions (bonus) ----------
+async function loadSuggestions() {
+  const box = $('#suggest');
+  if (!box) return;
+  try {
+    const s = await api('/suggestions');
+    if (!s.dishes.length) return;
+    box.innerHTML = `<h3>${s.emoji} Good for ${s.meal.toLowerCase()} right now</h3><div class="cards suggest-cards">${s.dishes.map((d) => {
+      const c = cuisine(d.restaurant.cuisine);
+      return `<div class="rcard mini"><div class="cover" style="background:${c.bg}">${c.e}<span class="eta">⏱ ${d.eta_minutes} min</span></div>
+        <div class="body"><h4><span>${esc(d.name)}</span></h4><div class="sub">${esc(d.restaurant.name)} · ★ ${d.restaurant.rating}</div>
+        <div class="dish">${vmark(d.veg_type)}<span class="name">${spice(d.spice_level)}</span><span class="price">₹${d.price}</span><button class="add" data-add="${d.id}">ADD</button></div></div></div>`;
+    }).join('')}</div>`;
+  } catch {
+    /* suggestions are optional */
+  }
+}
+
 // ---------- start ----------
 function showApp() {
   $('#auth').classList.add('hidden');
@@ -378,6 +422,7 @@ function showApp() {
   renderProfile();
   refreshCart();
   refreshOrders();
+  loadSuggestions();
 }
 (async () => {
   if (state.token) {

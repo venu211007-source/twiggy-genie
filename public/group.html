@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0e8a5f" />
+  <title>Group order · Twiggy</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <style>
+    .gwrap { max-width: 760px; margin: 0 auto; padding: 18px 14px 120px; }
+    .ghead { background: linear-gradient(150deg, var(--g1), #0b6b4a); color: #fff; border-radius: 22px; padding: 20px; box-shadow: var(--shadow); }
+    .ghead h1 { margin: 6px 0 2px; font-size: 24px; }
+    .ghead .brand { color: #fff; font-size: 18px; }
+    .gsec { margin-top: 16px; }
+    .gsec h3 { margin: 0 0 8px; }
+    .menu { display: grid; gap: 0; background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); padding: 4px 14px; }
+    .picks .line { background: #fff; border-radius: 10px; padding: 8px 12px; margin-bottom: 6px; box-shadow: 0 2px 8px rgba(0,0,0,.04); align-items: center; }
+    .x { border: 0; background: #fdecec; color: var(--bad); border-radius: 8px; padding: 2px 8px; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <div class="gwrap">
+    <div class="ghead">
+      <div class="brand"><span class="logo">🧞</span>twiggy<span class="dot">.</span><span class="tag">Group order</span></div>
+      <h1 id="title">Loading…</h1>
+      <div id="sub" class="small"></div>
+    </div>
+    <div id="error" class="error gsec"></div>
+
+    <section id="join" class="card gsec hidden">
+      <h3>Join the order</h3>
+      <p class="muted small">Your diet and allergies only decide which dishes you can add. Nothing else is shared.</p>
+      <form id="join-form">
+        <label>Your name <input name="name" required maxlength="30" /></label>
+        <label>Diet <select name="diet"><option value="veg">Veg</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select></label>
+        <fieldset class="allergens"><legend>Allergies</legend></fieldset>
+        <button class="primary block" type="submit">Join and pick dishes</button>
+      </form>
+    </section>
+
+    <section class="gsec picks">
+      <h3>🧺 Everyone's picks</h3>
+      <div id="items"><div class="empty">Nothing yet.</div></div>
+    </section>
+
+    <section class="gsec">
+      <h3>📋 Menu</h3>
+      <div id="menu" class="menu"></div>
+    </section>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="/group.js"></script>
+</body>
+</html>

@@ -2,7 +2,8 @@
 // health and the eval token needs a bearer token, and only touches that user's data.
 import express from 'express';
 import { signUp, logIn, createEvalUser, updateProfile, userFromToken } from '../services/auth.js';
-import { searchRestaurants, getMenu } from '../services/catalog.js';
+import { searchRestaurants, getMenu, suggestions } from '../services/catalog.js';
+import { startGroup, closeGroup, groupForHost, removeGroupItem, publicGroup, joinGroup, addGroupItem, removeMyGroupItem } from '../services/groups.js';
 import { addToCart, viewCart, clearCart } from '../services/cart.js';
 import { previewOrder, placeOrder, trackOrder, cancelOrder, listOrders } from '../services/orders.js';
 import { runTurn } from '../agent/genie.js';
@@ -62,6 +63,20 @@ api.get('/restaurants', auth, wrap(async (req, res) => {
   }));
 }));
 api.get('/restaurants/:id/menu', auth, wrap(async (req, res) => res.json(getMenu(req.user, req.params.id, { safe_only: req.query.safe_only === 'true' }))));
+
+api.get('/suggestions', auth, wrap(async (req, res) => res.json(suggestions(req.user))));
+
+// Group orders: the host's side (signed in).
+api.post('/groups', auth, wrap(async (req, res) => res.status(201).json(await startGroup(req.user, req.body || {}))));
+api.get('/groups/current', auth, wrap(async (req, res) => res.json(await groupForHost(req.user))));
+api.delete('/groups/current', auth, wrap(async (req, res) => res.json(await closeGroup(req.user))));
+api.delete('/groups/current/items/:id', auth, wrap(async (req, res) => res.json(await removeGroupItem(req.user, req.params.id))));
+// Friends' side: no account, just the link and a per-friend secret kept in their browser.
+const memberSecret = (req) => String(req.headers['x-member-secret'] || '');
+api.get('/g/:code', wrap(async (req, res) => res.json(await publicGroup(req.params.code, memberSecret(req)))));
+api.post('/g/:code/join', rateLimit(30, 60_000), wrap(async (req, res) => res.status(201).json(await joinGroup(req.params.code, req.body || {}))));
+api.post('/g/:code/items', rateLimit(60, 60_000), wrap(async (req, res) => res.json(await addGroupItem(req.params.code, memberSecret(req), req.body || {}))));
+api.delete('/g/:code/items/:id', wrap(async (req, res) => res.json(await removeMyGroupItem(req.params.code, memberSecret(req), req.params.id))));
 
 api.get('/cart', auth, wrap(async (req, res) => res.json(await viewCart(req.user))));
 api.post('/cart/items', auth, wrap(async (req, res) => res.json(await addToCart(req.user, req.body || {}))));

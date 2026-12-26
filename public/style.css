@@ -196,3 +196,18 @@ fieldset input { display: none; }
 /* Layout fixes: keep wide card rows inside the chat column, and never squash cards vertically */
 .layout > *, .chat { min-width: 0; }
 .messages > * { flex-shrink: 0; }
+
+/* Group order box and time-of-day row */
+.groupbox { margin-top: 12px; background: var(--g-soft); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.glink { display: flex; gap: 6px; margin-top: 8px; }
+.glink input { margin: 0; font-size: 12px; padding: 7px 9px; }
+.glink .secondary { padding: 6px 12px; }
+.gactions { display: flex; justify-content: space-between; margin-top: 8px; }
+.gactions .danger { margin-top: 0; }
+[data-start-group] { margin-top: 10px; }
+.x { border: 0; background: #fdecec; color: var(--bad); border-radius: 8px; padding: 2px 8px; font-weight: 700; }
+.citem small { display: block; }
+.suggest h3 { margin: 18px 0 4px; font-size: 16px; }
+.suggest-cards { margin-left: 0; }
+.rcard.mini { flex-basis: 210px; }
+.rcard.mini .cover { height: 64px; font-size: 34px; }

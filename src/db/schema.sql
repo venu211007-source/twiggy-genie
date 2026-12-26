@@ -87,3 +87,32 @@ CREATE TABLE IF NOT EXISTS conversations (
   state      JSONB NOT NULL DEFAULT '{}',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Group orders (bonus): the host shares a link; friends add dishes from one restaurant to the host's order.
+CREATE TABLE IF NOT EXISTS groups (
+  code          TEXT PRIMARY KEY,
+  host_id       TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  restaurant_id TEXT NOT NULL REFERENCES restaurants(id),
+  status        TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed','ordered')),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at    TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS groups_host_idx ON groups(host_id, status);
+
+-- Each friend says their own diet and allergies; their dishes are checked against those.
+CREATE TABLE IF NOT EXISTS group_members (
+  id         TEXT PRIMARY KEY,
+  code       TEXT NOT NULL REFERENCES groups(code) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  diet       TEXT NOT NULL CHECK (diet IN ('veg','jain','eggetarian','nonveg')),
+  allergens  JSONB NOT NULL DEFAULT '[]',
+  secret     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS group_items (
+  id        TEXT PRIMARY KEY,
+  code      TEXT NOT NULL REFERENCES groups(code) ON DELETE CASCADE,
+  member_id TEXT NOT NULL REFERENCES group_members(id) ON DELETE CASCADE,
+  dish_id   TEXT NOT NULL REFERENCES dishes(id),
+  quantity  INTEGER NOT NULL CHECK (quantity > 0 AND quantity <= 10)
+);

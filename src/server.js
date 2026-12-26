@@ -26,6 +26,8 @@ export async function createApp() {
   app.delete('/mcp', (_req, res) => res.status(405).set('Allow', 'POST').end());
 
   app.use('/api', api);
+  // Group order links open the friends' page.
+  app.get('/g/:code', (_req, res) => res.sendFile(new URL('../public/group.html', import.meta.url).pathname));
   app.use(express.static(new URL('../public', import.meta.url).pathname, { extensions: ['html'] }));
   return app;
 }

@@ -9,12 +9,13 @@ import { checkDish } from '../lib/guardrails.js';
 import { getDish, getRestaurant } from './catalog.js';
 import { viewCart } from './cart.js';
 import { AppError } from './errors.js';
+import { groupLines, clearGroupItems, markGroupOrdered } from './groups.js';
 
 export const STATUSES = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
 const CANCELLABLE = new Set(['PLACED', 'ACCEPTED']);
 
 function cartHash(cart) {
-  const canonical = cart.items.map((i) => `${i.dish_id}x${i.quantity}@${i.unit_price}`).join('|') + `#${cart.total}`;
+  const canonical = cart.items.map((i) => `${i.dish_id}x${i.quantity}@${i.unit_price}${i.added_by ? `~${i.group_item_id}` : ''}`).join('|') + `#${cart.total}`;
   return createHash('sha256').update(canonical).digest('hex');
 }
 
@@ -24,9 +25,12 @@ export async function previewOrder(user, { address } = {}) {
   const restaurant = getRestaurant(cart.restaurant.id);
   if (!restaurant.is_open) throw new AppError('RESTAURANT_CLOSED', `${restaurant.name} is closed and can't take orders right now.`, 422);
   // Re-check every line: the profile could have changed since the dish was added.
+  // Friends' dishes in a group order are checked against each friend's own diet and allergies.
+  const friends = new Map((await groupLines(user.id)).lines.map((l) => [l.group_item_id, l.member_profile]));
   for (const item of cart.items) {
-    const check = checkDish(getDish(item.dish_id), user);
-    if (!check.ok) throw new AppError('DISH_NOT_ALLOWED', `${item.name} no longer fits your profile: ${check.reasons.join('; ')}. Remove it first.`, 422);
+    const profile = item.added_by ? friends.get(item.group_item_id) : user;
+    const check = checkDish(getDish(item.dish_id), profile);
+    if (!check.ok) throw new AppError('DISH_NOT_ALLOWED', `${item.name}${item.added_by ? ` (for ${item.added_by})` : ''} doesn't fit ${item.added_by ? 'their' : 'your'} profile: ${check.reasons.join('; ')}. Remove it first.`, 422);
   }
   // The delivery address always comes from the user's own profile unless they pass one in.
   const deliverTo = (address && String(address).trim()) || user.address || `${user.city} city centre`;
@@ -81,6 +85,8 @@ export async function placeOrder(user, { confirmation_id, high_value_ack = false
     [orderId, user.id, restaurant.id, conf.id, JSON.stringify(cart.items), cart.subtotal, cart.delivery_fee, cart.total, conf.address, prep, cart.eta_minutes],
   );
   await query('DELETE FROM cart_items WHERE user_id = $1', [user.id]);
+  await clearGroupItems(user.id);
+  await markGroupOrdered(user.id);
   return trackOrder(user, { order_id: orderId });
 }
 
