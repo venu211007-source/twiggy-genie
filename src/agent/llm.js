@@ -34,11 +34,17 @@ export class LlmQuotaError extends Error {
 
 // Remembers which model last worked, so later turns don't keep hitting an exhausted one.
 let activeIndex = 0;
+// Last failure per model (status and the start of the provider's message, never the key), shown on /api/health.
+const lastFailures = {};
+export function llmStatus() {
+  return { active_model: models()[activeIndex], models: models(), last_failures: lastFailures };
+}
 const models = () => [config.llm.model, ...config.llm.fallbackModels.filter((m) => m !== config.llm.model)];
 
 async function requestCompletion(body, signal) {
   const list = models();
   let last = null;
+  let sawQuota = false;
   for (let step = 0; step < list.length; step++) {
     const index = (activeIndex + step) % list.length;
     const res = await fetchWithRetry(`${config.llm.baseUrl}chat/completions`, {
@@ -49,15 +55,19 @@ async function requestCompletion(body, signal) {
     }, step === 0 ? 3 : 1);
     if (res.ok && res.body) {
       activeIndex = index;
+      delete lastFailures[list[index]];
       return res;
     }
     const text = await res.text().catch(() => '');
     last = { status: res.status, text };
-    // Out of quota (429) or model not offered to this key (404): move on to the next model.
-    if (res.status !== 429 && res.status !== 404) break;
+    if (res.status === 429) sawQuota = true;
+    lastFailures[list[index]] = { status: res.status, at: new Date().toISOString(), message: text.replace(/\s+/g, ' ').slice(0, 160) };
+    // Out of quota (429), or the model is unknown or not offered to this key (400/404): try the next model.
+    // A bad key (401/403) or a server error is the same for every model, so stop there.
+    if (![400, 404, 429].includes(res.status)) break;
     console.warn(`model ${list[index]} unavailable (${res.status}), trying the next one`);
   }
-  if (last?.status === 429) throw new LlmQuotaError(last.text.slice(0, 300));
+  if (sawQuota && last?.status !== 401 && last?.status !== 403) throw new LlmQuotaError(last.text.slice(0, 300));
   throw new Error(`LLM request failed (${last?.status}): ${String(last?.text).slice(0, 300)}`);
 }
 

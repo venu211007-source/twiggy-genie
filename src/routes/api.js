@@ -7,7 +7,7 @@ import { startGroup, closeGroup, groupForHost, removeGroupItem, publicGroup, joi
 import { addToCart, viewCart, clearCart } from '../services/cart.js';
 import { previewOrder, placeOrder, trackOrder, cancelOrder, listOrders } from '../services/orders.js';
 import { runTurn } from '../agent/genie.js';
-import { llmConfigured } from '../agent/llm.js';
+import { llmConfigured, llmStatus } from '../agent/llm.js';
 import { AppError } from '../services/errors.js';
 
 export const api = express.Router();
@@ -38,7 +38,7 @@ function rateLimit(max, windowMs) {
   };
 }
 
-api.get('/health', (_req, res) => res.json({ ok: true, llm_configured: llmConfigured() }));
+api.get('/health', (_req, res) => res.json({ ok: true, llm_configured: llmConfigured(), llm: llmStatus() }));
 
 api.post('/auth/signup', rateLimit(20, 60_000), wrap(async (req, res) => res.status(201).json(await signUp(req.body || {}))));
 api.post('/auth/login', rateLimit(30, 60_000), wrap(async (req, res) => res.json(await logIn(req.body || {}))));
