@@ -2,18 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Twiggy Genie</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e8a5f" />
+  <title>Twiggy Genie: order food by chatting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <header class="top">
-    <div class="brand"><span class="logo">🧞</span> Twiggy <b>Genie</b></div>
-    <div id="who" class="who"></div>
-  </header>
-
+  <!-- Sign-in screen -->
   <main id="auth" class="auth hidden">
-    <div class="card">
+    <section class="hero">
+      <div class="brand big"><span class="logo">🧞</span>twiggy<span class="dot">.</span></div>
+      <h1>Hungry? Just say it.</h1>
+      <p>Tell Genie what you feel like eating. It finds dishes that fit your diet and allergies, builds the cart, and orders only after your yes.</p>
+      <div class="float-foods" aria-hidden="true">
+        <span>🍛</span><span>🥘</span><span>🥞</span><span>🍜</span><span>🌮</span><span>🥗</span><span>🍨</span><span>🍤</span>
+      </div>
+      <ul class="hero-points">
+        <li>🛡️ Allergy and diet safe, checked in code</li>
+        <li>⚡ Live ETA and order tracking</li>
+        <li>🎤 Speak your order</li>
+      </ul>
+    </section>
+    <section class="card auth-card">
       <div class="tabs">
         <button data-tab="login" class="tab active">Log in</button>
         <button data-tab="signup" class="tab">Sign up</button>
@@ -21,7 +33,7 @@
       <form id="login-form">
         <label>Email <input name="email" type="email" required autocomplete="email" /></label>
         <label>Password <input name="password" type="password" required autocomplete="current-password" /></label>
-        <button class="primary" type="submit">Log in</button>
+        <button class="primary block" type="submit">Log in</button>
       </form>
       <form id="signup-form" class="hidden">
         <label>Name <input name="name" required /></label>
@@ -36,54 +48,77 @@
           </label>
         </div>
         <label>Address <input name="address" placeholder="Flat, street, area" /></label>
-        <fieldset class="allergens"><legend>Allergens</legend></fieldset>
-        <label>Default budget (₹) <input name="budget" type="number" min="50" value="500" /></label>
-        <button class="primary" type="submit">Create account</button>
+        <fieldset class="allergens"><legend>Allergies</legend></fieldset>
+        <label>Usual budget (₹) <input name="budget" type="number" min="50" value="500" /></label>
+        <button class="primary block" type="submit">Create account</button>
       </form>
       <div class="demo">
-        <p class="muted">Just looking? Try a fresh demo account with the city, diet and allergens picked in the sign-up form.</p>
-        <button id="demo" type="button" class="secondary">Try a demo account</button>
+        <span class="or">or</span>
+        <button id="demo" type="button" class="secondary block">✨ Try a demo account</button>
+        <p class="muted small">Uses the city, diet and allergies chosen in the sign-up form. No password needed.</p>
       </div>
       <p id="auth-error" class="error"></p>
-    </div>
+    </section>
   </main>
 
-  <main id="app" class="app hidden">
-    <section class="chat">
-      <div id="messages" class="messages"></div>
-      <div id="suggestions" class="suggestions"></div>
-      <form id="chat-form" class="composer">
-        <button type="button" id="mic" class="icon" title="Speak (voice ordering)">🎤</button>
-        <input id="chat-input" autocomplete="off" placeholder="Try: something spicy under ₹300 in 30 minutes" />
-        <button type="button" id="speak" class="icon" title="Read replies aloud">🔈</button>
-        <button class="primary" type="submit">Send</button>
-      </form>
-    </section>
-    <aside class="side">
-      <div class="panel">
-        <h3>Cart</h3>
-        <div id="cart" class="cart muted">Your cart is empty.</div>
+  <!-- App -->
+  <div id="app" class="app hidden">
+    <header class="topbar">
+      <div class="brand"><span class="logo">🧞</span>twiggy<span class="dot">.</span><span class="tag">Genie</span></div>
+      <button id="loc" class="loc" title="Delivery location">📍 <b id="loc-city"></b><span id="loc-addr" class="muted"></span></button>
+      <div class="top-actions">
+        <button id="open-profile" class="avatar" title="Profile"></button>
       </div>
-      <div class="panel">
-        <h3>Orders</h3>
-        <div id="orders" class="orders muted">No orders yet.</div>
-      </div>
-      <div class="panel">
-        <h3>Profile <button id="edit-profile" class="link">edit</button></h3>
-        <div id="profile" class="profile"></div>
-        <form id="profile-form" class="hidden">
-          <label>Address <input name="address" /></label>
-          <div class="row">
-            <label>Diet <select name="diet"><option value="veg">Veg</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select></label>
-            <label>Budget (₹) <input name="budget" type="number" min="50" /></label>
+    </header>
+
+    <div class="layout">
+      <section class="chat">
+        <div id="messages" class="messages">
+          <div class="welcome" id="welcome">
+            <h2 id="greet">What are you craving?</h2>
+            <p class="muted">Pick a cuisine or tell Genie in your own words.</p>
+            <div class="cuisines" id="cuisines"></div>
+            <div class="ideas" id="ideas"></div>
           </div>
-          <fieldset class="allergens"><legend>Allergens</legend></fieldset>
-          <button class="primary" type="submit">Save</button>
+        </div>
+        <form id="chat-form" class="composer">
+          <button type="button" id="mic" class="icon" title="Speak your order">🎤</button>
+          <input id="chat-input" autocomplete="off" placeholder="Try: something spicy under ₹300 in 30 minutes" />
+          <button type="button" id="speak" class="icon" title="Read replies aloud">🔈</button>
+          <button class="send" type="submit" title="Send">➤</button>
         </form>
-        <button id="logout" class="link">Log out</button>
-      </div>
-    </aside>
-  </main>
+      </section>
+
+      <aside class="side" id="side">
+        <div class="panel bill">
+          <div class="panel-head"><h3>🛒 Your cart</h3><button id="clear-cart" class="link hidden">Clear</button></div>
+          <div id="cart" class="cart"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>📦 Orders</h3></div>
+          <div id="orders" class="orders"></div>
+        </div>
+        <div class="panel" id="profile-panel">
+          <div class="panel-head"><h3>🙂 Profile</h3><button id="edit-profile" class="link">Edit</button></div>
+          <div id="profile" class="profile"></div>
+          <form id="profile-form" class="hidden">
+            <label>Address <input name="address" /></label>
+            <div class="row">
+              <label>Diet <select name="diet"><option value="veg">Veg</option><option value="jain">Jain</option><option value="eggetarian">Eggetarian</option><option value="nonveg">Non-veg</option></select></label>
+              <label>Budget (₹) <input name="budget" type="number" min="50" /></label>
+            </div>
+            <fieldset class="allergens"><legend>Allergies</legend></fieldset>
+            <button class="primary block" type="submit">Save</button>
+          </form>
+          <button id="logout" class="link danger">Log out</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Mobile: floating cart bar -->
+    <button id="cart-bar" class="cart-bar hidden"><span id="cart-bar-text"></span><b>View cart ›</b></button>
+  </div>
+  <div id="toast" class="toast hidden"></div>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

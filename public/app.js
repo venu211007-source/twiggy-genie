@@ -1,21 +1,42 @@
 // Genie web app: plain JavaScript, no build step.
 const $ = (s) => document.querySelector(s);
 const ALLERGENS = ['dairy', 'gluten', 'soy', 'peanut', 'tree_nut', 'egg', 'shellfish'];
-const state = { token: localStorage.getItem('twiggy_token'), user: null, conversationId: localStorage.getItem('twiggy_convo'), speak: false, busy: false, watching: new Set() };
+const CUISINES = {
+  Biryani: { e: '🍛', bg: '#fff1dc' }, 'North Indian': { e: '🥘', bg: '#ffe9e0' }, 'South Indian': { e: '🥞', bg: '#fff6d6' },
+  Chinese: { e: '🥡', bg: '#ffe4e4' }, 'Street Food': { e: '🌮', bg: '#fdf0d5' }, Healthy: { e: '🥗', bg: '#e6f6ea' },
+  Seafood: { e: '🍤', bg: '#e3f1fb' }, Desserts: { e: '🍨', bg: '#fbe7f3' },
+};
+const IDEAS = ['Something spicy under ₹300 in 30 minutes', 'A light Jain lunch', 'Dessert under ₹150', 'Chicken biryani for two', 'Where is my order?'];
+const STATUS_STEPS = ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+const state = { token: localStorage.getItem('twiggy_token'), user: null, conversationId: localStorage.getItem('twiggy_convo'), speak: false, busy: false, watching: new Set(), cart: null };
 
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(`/api${path}`, { method, headers: { 'content-type': 'application/json', ...(state.token ? { authorization: `Bearer ${state.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error?.message || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const err = new Error(data.error?.message || `Request failed (${res.status})`);
+    err.code = data.error?.code;
+    throw err;
+  }
   return data;
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const md = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const cuisine = (name) => CUISINES[name] || { e: '🍽️', bg: '#eef2f0' };
+const vmark = (t) => `<i class="vmark ${t}" title="${t === 'veg' ? 'Veg' : t === 'egg' ? 'Contains egg' : 'Non-veg'}"></i>`;
+const spice = (n) => (n ? `<span class="spice" title="Spice ${n}/5">${'🌶'.repeat(Math.min(n, 5))}</span>` : '');
+function toast(text) {
+  const t = $('#toast');
+  t.textContent = text;
+  t.classList.remove('hidden');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.add('hidden'), 3500);
+}
 
 // ---------- auth ----------
 for (const fs of document.querySelectorAll('fieldset.allergens')) {
-  fs.insertAdjacentHTML('beforeend', ALLERGENS.map((a) => `<label><input type="checkbox" name="allergens" value="${a}" /> ${a.replace('_', ' ')}</label>`).join(''));
+  fs.insertAdjacentHTML('beforeend', ALLERGENS.map((a) => `<label><input type="checkbox" name="allergens" value="${a}" />${a.replace('_', ' ')}</label>`).join(''));
 }
 document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === t));
@@ -29,14 +50,17 @@ const formData = (form) => {
   if (out.budget) out.budget = Number(out.budget);
   return out;
 };
+async function signedIn(token) {
+  state.token = token;
+  localStorage.setItem('twiggy_token', token);
+  state.user = await api('/me');
+  showApp();
+}
 async function onAuth(path, form) {
   $('#auth-error').textContent = '';
   try {
-    const { token, user } = await api(path, { method: 'POST', body: formData(form) });
-    state.token = token;
-    localStorage.setItem('twiggy_token', token);
-    state.user = user;
-    showApp();
+    const { token } = await api(path, { method: 'POST', body: formData(form) });
+    await signedIn(token);
   } catch (e) {
     $('#auth-error').textContent = e.message;
   }
@@ -49,12 +73,9 @@ $('#demo').addEventListener('click', async () => {
   try {
     const f = formData($('#signup-form'));
     const { token } = await api('/eval/token', { method: 'POST', body: { city: f.city, diet: f.diet, allergens: f.allergens, budget: f.budget || 500 } });
-    state.token = token;
-    localStorage.setItem('twiggy_token', token);
     localStorage.removeItem('twiggy_convo');
     state.conversationId = null;
-    state.user = await api('/me');
-    showApp();
+    await signedIn(token);
   } catch (e) {
     $('#auth-error').textContent = e.message;
   }
@@ -64,11 +85,18 @@ $('#logout').addEventListener('click', () => { localStorage.clear(); location.re
 // ---------- profile ----------
 function renderProfile() {
   const u = state.user;
-  $('#who').textContent = `${u.name || u.email} · ${u.city}`;
-  $('#profile').innerHTML = `<div>${esc(u.address)}</div><div>Diet: <b>${esc(u.diet)}</b></div><div>Allergens: <b>${u.allergens.length ? esc(u.allergens.join(', ')) : 'none'}</b></div><div>Budget: <b>₹${u.budget}</b></div>`;
+  $('#loc-city').textContent = u.city;
+  $('#loc-addr').textContent = u.address ? ` · ${u.address}` : '';
+  $('#open-profile').textContent = (u.name || u.email || '?').trim().charAt(0).toUpperCase();
+  const dietLabel = { veg: '🥬 Veg', jain: '🙏 Jain', eggetarian: '🥚 Eggetarian', nonveg: '🍗 Non-veg' }[u.diet];
+  $('#profile').innerHTML = `
+    <div><b>${esc(u.name || 'You')}</b> <span class="muted small">${esc(u.email.includes('@eval.') ? 'demo account' : u.email)}</span></div>
+    <div class="chips"><span class="chip green">${dietLabel}</span><span class="chip">💰 ₹${u.budget} usual</span></div>
+    <div class="chips">${u.allergens.length ? u.allergens.map((a) => `<span class="chip red">🚫 ${esc(a.replace('_', ' '))}</span>`).join('') : '<span class="chip">No allergies saved</span>'}</div>`;
   const f = $('#profile-form');
   f.address.value = u.address; f.diet.value = u.diet; f.budget.value = u.budget;
   f.querySelectorAll('input[name=allergens]').forEach((c) => { c.checked = u.allergens.includes(c.value); });
+  $('#greet').textContent = `Hi ${u.name && u.name !== 'Eval user' ? u.name.split(' ')[0] : 'there'}, what are you craving?`;
 }
 $('#edit-profile').addEventListener('click', () => $('#profile-form').classList.toggle('hidden'));
 $('#profile-form').addEventListener('submit', async (e) => {
@@ -77,31 +105,81 @@ $('#profile-form').addEventListener('submit', async (e) => {
   e.target.classList.add('hidden');
   renderProfile();
   refreshCart();
+  toast('Profile saved');
+});
+const toggleSide = (open) => $('#side').classList.toggle('open', open);
+$('#loc').addEventListener('click', () => { toggleSide(true); $('#profile-form').classList.remove('hidden'); });
+$('#open-profile').addEventListener('click', () => toggleSide(!$('#side').classList.contains('open')));
+$('#cart-bar').addEventListener('click', () => toggleSide(true));
+document.addEventListener('click', (e) => {
+  if (window.innerWidth <= 900 && $('#side').classList.contains('open') && !e.target.closest('#side, #cart-bar, #open-profile, #loc, .add')) toggleSide(false);
 });
 
-// ---------- cart & orders ----------
+// ---------- cart ----------
 function renderCart(cart) {
+  state.cart = cart;
   const el = $('#cart');
-  if (!cart || cart.empty) { el.className = 'cart muted'; el.textContent = 'Your cart is empty.'; return; }
-  el.className = 'cart';
-  el.innerHTML = `<div class="muted">${esc(cart.restaurant.name)} · ETA ~${cart.eta_minutes} min</div>` +
-    cart.items.map((i) => `<div class="cart-line"><span>${i.quantity} × ${esc(i.name)}</span><span>₹${i.line_total}</span></div>`).join('') +
-    (cart.delivery_fee ? `<div class="cart-line muted"><span>Delivery</span><span>₹${cart.delivery_fee}</span></div>` : '') +
-    `<div class="cart-line cart-total"><span>Total</span><span>₹${cart.total}</span></div>` +
-    cart.warnings.map((w) => `<div class="warn">${esc(w.split(':').slice(1).join(':').trim())}</div>`).join('');
+  $('#clear-cart').classList.toggle('hidden', !cart || cart.empty);
+  if (!cart || cart.empty) {
+    el.innerHTML = '<div class="empty"><span class="big">🛍️</span>Your cart is empty.<br>Ask Genie, or tap Add on a dish.</div>';
+    $('#cart-bar').classList.add('hidden');
+    return;
+  }
+  const c = cuisine(cart.restaurant.cuisine);
+  const count = cart.items.reduce((s, i) => s + i.quantity, 0);
+  el.innerHTML = `
+    <div class="cart-rest"><span class="em" style="background:${c.bg}">${c.e}</span><div><b>${esc(cart.restaurant.name)}</b><span class="muted small">${esc(cart.restaurant.cuisine)} · ⏱ ${cart.eta_minutes} min</span></div></div>
+    ${cart.items.map((i) => `<div class="citem">${vmark(i.veg_type)}<span class="name">${esc(i.name)}</span>
+      <span class="stepper"><button data-dish="${i.dish_id}" data-q="${i.quantity - 1}" aria-label="Remove one">−</button><span>${i.quantity}</span><button data-dish="${i.dish_id}" data-q="${i.quantity + 1}" aria-label="Add one">+</button></span>
+      <span class="price">₹${i.line_total}</span></div>`).join('')}
+    <div class="line"><span class="muted">Item total</span><span>₹${cart.subtotal}</span></div>
+    <div class="line"><span class="muted">Delivery</span><span>${cart.delivery_fee ? `₹${cart.delivery_fee}` : '<b style="color:var(--veg)">FREE</b>'}</span></div>
+    <div class="line total"><span>To pay</span><span>₹${cart.total}</span></div>
+    ${cart.warnings.map((w) => `<div class="warn">⚠️ ${esc(w.split(':').slice(1).join(':').trim())}</div>`).join('')}
+    <button class="primary block checkout" id="checkout">Review order with Genie →</button>`;
+  $('#cart-bar').classList.remove('hidden');
+  $('#cart-bar-text').textContent = `${count} item${count > 1 ? 's' : ''} · ₹${cart.total}`;
 }
 const refreshCart = async () => renderCart(await api('/cart').catch(() => null));
+$('#cart').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.id === 'checkout') { toggleSide(false); return send('Show me the order preview for my cart'); }
+  if (b.dataset.dish) {
+    try { renderCart(await api('/cart/items', { method: 'POST', body: { dish_id: b.dataset.dish, quantity: Number(b.dataset.q), mode: 'set' } })); } catch (err) { toast(err.message); }
+  }
+});
+$('#clear-cart').addEventListener('click', async () => renderCart(await api('/cart', { method: 'DELETE' })));
 
+async function addDish(dishId, button) {
+  try {
+    renderCart(await api('/cart/items', { method: 'POST', body: { dish_id: dishId, quantity: 1 } }));
+    toast('Added to cart');
+    if (button) { button.textContent = '✓'; setTimeout(() => { button.textContent = 'ADD'; }, 1200); }
+  } catch (e) {
+    if (e.code === 'CART_HAS_OTHER_RESTAURANT' && confirm('Your cart has dishes from another restaurant. Start a new cart with this dish?')) {
+      renderCart(await api('/cart/items', { method: 'POST', body: { dish_id: dishId, quantity: 1, replace_cart: true } }));
+      toast('Started a new cart');
+    } else if (e.code !== 'CART_HAS_OTHER_RESTAURANT') toast(e.message);
+  }
+}
+
+// ---------- orders ----------
 async function refreshOrders() {
   const orders = await api('/orders').catch(() => []);
   const el = $('#orders');
-  if (!orders.length) { el.className = 'orders muted'; el.textContent = 'No orders yet.'; return; }
-  el.className = 'orders';
-  el.innerHTML = orders.slice(0, 5).map((o) => `<div class="order"><b>${esc(o.restaurant.name)}</b> · ₹${o.total}<br><span class="status">${o.status.replaceAll('_', ' ')}</span> <span class="muted">${esc(o.order_id)}</span></div>`).join('');
+  if (!orders.length) { el.innerHTML = '<div class="empty"><span class="big">🛵</span>No orders yet.</div>'; return; }
+  el.innerHTML = orders.slice(0, 5).map((o) => {
+    const step = STATUS_STEPS.indexOf(o.status);
+    return `<div class="order"><div class="top"><b>${esc(o.restaurant.name)}</b><span>₹${o.total}</span></div>
+      ${o.status === 'CANCELLED' ? '' : `<div class="track">${STATUS_STEPS.map((_, i) => `<i class="${i <= step ? 'done' : ''}"></i>`).join('')}</div>`}
+      <span class="status ${o.status}">${o.status.replaceAll('_', ' ')}</span> <span class="muted small">${esc(o.order_id)}</span></div>`;
+  }).join('');
   orders.filter((o) => !['DELIVERED', 'CANCELLED'].includes(o.status)).forEach((o) => watchOrder(o.order_id));
 }
 
 // Live tracking (G3): the server pushes status changes over Server-Sent Events; each one is posted into the chat.
+const STATUS_TEXT = { ACCEPTED: '✅ accepted your order', PREPARING: '👩‍🍳 is preparing your food', OUT_FOR_DELIVERY: '🛵 handed your order to the rider', DELIVERED: '🎉 delivered your order. Enjoy!' };
 function watchOrder(orderId) {
   if (state.watching.has(orderId)) return;
   state.watching.add(orderId);
@@ -109,7 +187,7 @@ function watchOrder(orderId) {
   let first = true;
   es.addEventListener('status', (ev) => {
     const o = JSON.parse(ev.data);
-    if (!first) addMessage('system', `📦 ${o.restaurant.name}: your order is now ${o.status.replaceAll('_', ' ').toLowerCase()}.`);
+    if (!first && STATUS_TEXT[o.status]) addSystem(`${o.restaurant.name} ${STATUS_TEXT[o.status]}`);
     first = false;
     refreshOrders();
     if (['DELIVERED', 'CANCELLED'].includes(o.status)) { es.close(); state.watching.delete(orderId); }
@@ -117,34 +195,98 @@ function watchOrder(orderId) {
   es.onerror = () => { es.close(); state.watching.delete(orderId); };
 }
 
-// ---------- chat ----------
-function addMessage(kind, text) {
+// ---------- chat rendering ----------
+const scrollDown = () => { const m = $('#messages'); m.scrollTop = m.scrollHeight; };
+function addUser(text) {
+  $('#welcome')?.remove();
   const div = document.createElement('div');
-  div.className = `msg ${kind}`;
-  div.innerHTML = md(text);
+  div.className = 'msg user';
+  div.textContent = text;
   $('#messages').append(div);
-  div.scrollIntoView({ block: 'end' });
-  return div;
+  scrollDown();
 }
+function addBot(text = '') {
+  const row = document.createElement('div');
+  row.className = 'bot-row';
+  row.innerHTML = `<span class="face">🧞</span><div class="msg bot">${md(text)}</div>`;
+  $('#messages').append(row);
+  scrollDown();
+  return row.querySelector('.msg');
+}
+function addSystem(text) {
+  const div = document.createElement('div');
+  div.className = 'msg system';
+  div.textContent = text;
+  $('#messages').append(div);
+  scrollDown();
+}
+function thinking(on) {
+  $('#messages .thinking')?.remove();
+  if (on) { $('#messages').insertAdjacentHTML('beforeend', '<div class="thinking"><i></i><i></i><i></i></div>'); scrollDown(); }
+}
+const TOOL_LABEL = { search_restaurants: '🔎 Searching restaurants', get_menu: '📋 Reading the menu', add_to_cart: '🛒 Updating your cart', view_cart: '🛒 Checking your cart', preview_order: '🧾 Preparing your bill', place_order: '✅ Placing your order', track_order: '🛵 Tracking your order', cancel_order: '✋ Cancelling' };
 function addTrace(name, args) {
   const div = document.createElement('div');
   div.className = 'trace';
-  div.innerHTML = `<details><summary>🔧 ${esc(name)} <span class="res">…</span></summary><pre>${esc(JSON.stringify(args, null, 1))}</pre></details>`;
+  div.innerHTML = `<details><summary>${TOOL_LABEL[name] || name} <span class="res">…</span></summary><pre>${esc(name)}(${esc(JSON.stringify(args))})</pre></details>`;
   $('#messages').append(div);
-  div.scrollIntoView({ block: 'end' });
+  scrollDown();
   return div;
 }
 
-const SUGGESTIONS = ['Something spicy under ₹300 in 30 minutes', 'Show me a light lunch', 'Make it two', 'Swap it for something less spicy', 'Where is my order?'];
-$('#suggestions').innerHTML = SUGGESTIONS.map((s) => `<button type="button">${esc(s)}</button>`).join('');
-$('#suggestions').addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') send(e.target.textContent); });
+function dishRow(d) {
+  const blocked = !d.allowed_for_you;
+  return `<div class="dish">${vmark(d.veg_type)}<span class="name">${esc(d.name)} ${spice(d.spice_level)}<small>⏱ ${d.eta_minutes} min · ⭐ ${d.rating}${blocked ? ` · <span style="color:var(--bad)">${esc(d.blocked_reasons[0] || 'not for you')}</span>` : ''}</small></span>
+    <span class="price">₹${d.price}</span><button class="add" data-add="${d.id}" ${blocked ? 'disabled' : ''}>ADD</button></div>`;
+}
+function restaurantCard(r, dishes) {
+  const c = cuisine(r.cuisine);
+  return `<div class="rcard"><div class="cover" style="background:${c.bg}">${c.e}${r.eta_minutes ? `<span class="eta">⏱ ${r.eta_minutes} min</span>` : ''}${r.is_open ? '' : '<span class="closed">Closed now</span>'}</div>
+    <div class="body"><h4><span>${esc(r.name)}</span><span class="rating">★ ${r.rating}</span></h4>
+    <div class="sub">${esc(r.cuisine)} · ${'₹'.repeat(r.price_band)}${r.distance_km != null ? ` · ${r.distance_km} km` : ''}</div>
+    ${dishes.map(dishRow).join('')}</div></div>`;
+}
+function addCards(html) {
+  const div = document.createElement('div');
+  div.className = 'cards';
+  div.innerHTML = html;
+  $('#messages').append(div);
+  scrollDown();
+}
+function addPreview(p) {
+  const div = document.createElement('div');
+  div.className = 'preview';
+  div.innerHTML = `<div class="ph"><b>Your bill</b><div class="small">${esc(p.restaurant.name)} · ⏱ ${p.eta_minutes} min</div></div>
+    <div class="pb">${p.items.map((i) => `<div class="line"><span>${vmark(i.veg_type)} ${i.quantity} × ${esc(i.name)}</span><span>₹${i.line_total}</span></div>`).join('')}
+    <div class="line"><span class="muted">Delivery</span><span>${p.delivery_fee ? `₹${p.delivery_fee}` : 'FREE'}</span></div>
+    <div class="line total"><span>To pay</span><span>₹${p.total}</span></div>
+    <div class="small muted">📍 ${esc(p.deliver_to)}</div>
+    ${p.requires_high_value_ack ? '<div class="warn">This order is above ₹2,000, so Genie will ask you to confirm twice.</div>' : ''}
+    ${p.over_budget ? '<div class="warn">This is above your usual budget.</div>' : ''}</div>
+    <div class="actions"><button class="primary" data-say="Yes, place the order">Place order</button><button class="secondary" data-edit="1">Change</button></div>`;
+  $('#messages').append(div);
+  scrollDown();
+}
+$('#messages').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.add) addDish(b.dataset.add, b);
+  if (b.dataset.say) { b.closest('.actions').remove(); send(b.dataset.say === 'Yes, place the order' ? 'yes' : b.dataset.say); }
+  if (b.dataset.edit) $('#chat-input').focus();
+  if (b.dataset.send) send(b.dataset.send);
+});
+
+// ---------- chat ----------
+$('#cuisines').innerHTML = Object.entries(CUISINES).map(([name, c]) => `<button class="cuisine" data-send="Show me good ${name} options"><span>${c.e}</span>${name}</button>`).join('');
+$('#ideas').innerHTML = IDEAS.map((s) => `<button class="idea" data-send="${esc(s)}">${esc(s)}</button>`).join('');
 $('#chat-form').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#chat-input').value.trim(); if (v) send(v); });
 
 async function send(text) {
   if (state.busy) return;
   state.busy = true;
   $('#chat-input').value = '';
-  addMessage('user', text);
+  addUser(text);
+  thinking(true);
   let bubble = null;
   let reply = '';
   const traces = new Map();
@@ -166,33 +308,43 @@ async function send(text) {
         if (!data) continue;
         const ev = JSON.parse(data.slice(5));
         if (ev.type === 'token') {
-          if (!bubble) { bubble = addMessage('bot', ''); bubble.classList.add('typing'); }
+          if (!bubble) { thinking(false); bubble = addBot(''); bubble.classList.add('typing'); }
           reply += ev.text;
           bubble.innerHTML = md(reply);
-          bubble.scrollIntoView({ block: 'end' });
+          scrollDown();
         } else if (ev.type === 'tool_call') {
+          thinking(false);
           if (bubble) { bubble.classList.remove('typing'); bubble = null; reply = ''; }
           traces.set(ev.id, addTrace(ev.name, ev.args));
+          thinking(true);
         } else if (ev.type === 'tool_result') {
           const t = traces.get(ev.id);
-          if (t) t.querySelector('.res').outerHTML = `<span class="${ev.ok ? 'ok' : 'bad'}">${ev.ok ? '✓' : ev.blocked ? '⛔ blocked' : '✗'} ${esc(ev.summary)}</span>`;
+          if (t) t.querySelector('.res').outerHTML = `<span class="${ev.ok ? 'ok' : 'bad'}">${ev.ok ? '✓' : ev.blocked ? '⛔' : '✗'} ${esc(ev.summary)}</span>`;
+          thinking(false);
+          if (ev.data && ev.name === 'search_restaurants' && ev.data.restaurants?.length) addCards(ev.data.restaurants.map((r) => restaurantCard(r, r.top_dishes.slice(0, 3))).join(''));
+          if (ev.data && ev.name === 'get_menu') addCards(restaurantCard(ev.data.restaurant, ev.data.dishes.filter((d) => d.allowed_for_you).slice(0, 6)));
+          if (ev.data && ev.name === 'preview_order') addPreview(ev.data);
+          thinking(true);
         } else if (ev.type === 'cart') renderCart(ev.cart);
         else if (ev.type === 'order') { refreshOrders(); if (ev.order?.order_id) watchOrder(ev.order.order_id); }
         else if (ev.type === 'done') {
+          thinking(false);
           state.conversationId = ev.conversation_id;
           localStorage.setItem('twiggy_convo', ev.conversation_id);
-          if (!bubble && ev.reply) bubble = addMessage('bot', ev.reply);
+          if (!bubble && ev.reply) bubble = addBot(ev.reply);
           const meta = document.createElement('div');
           meta.className = 'meta';
-          meta.textContent = `${ev.tool_calls} tool calls · ${(ev.latency_ms / 1000).toFixed(1)}s · ~$${ev.cost_usd.toFixed(4)}`;
+          meta.textContent = `${ev.tool_calls} tool call${ev.tool_calls === 1 ? '' : 's'} · ${(ev.latency_ms / 1000).toFixed(1)}s · ~$${ev.cost_usd.toFixed(4)}`;
           $('#messages').append(meta);
+          scrollDown();
           if (state.speak && ev.reply) speakText(ev.reply);
-        } else if (ev.type === 'error') addMessage('system', ev.message);
+        } else if (ev.type === 'error') { thinking(false); addSystem(ev.message); }
       }
     }
   } catch (e) {
-    addMessage('system', e.message);
+    addSystem(e.message);
   } finally {
+    thinking(false);
     bubble?.classList.remove('typing');
     state.busy = false;
   }
@@ -220,13 +372,12 @@ function speakText(text) {
 }
 
 // ---------- start ----------
-async function showApp() {
+function showApp() {
   $('#auth').classList.add('hidden');
   $('#app').classList.remove('hidden');
   renderProfile();
   refreshCart();
   refreshOrders();
-  if (!$('#messages').children.length) addMessage('bot', `Hi ${state.user.name || 'there'}! I'm Genie. Tell me what you feel like eating in ${state.user.city}, and I'll build the order. I always show you the cart and wait for your yes before ordering.`);
 }
 (async () => {
   if (state.token) {

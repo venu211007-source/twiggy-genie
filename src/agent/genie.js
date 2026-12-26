@@ -190,7 +190,9 @@ export async function runTurn({ user: dbUser, conversationId, text, emit = () =>
           /* keep raw text */
         }
         trace.push({ name, args: g.args || args, ok, blocked: Boolean(g.block), summary: ok ? summarise(name, data) : errorMessage });
-        emit({ type: 'tool_result', id: call.id, name, ok, blocked: Boolean(g.block), summary: trace.at(-1).summary });
+        // Search results and previews also go to the web page, which draws them as cards.
+        const uiData = ok && ['search_restaurants', 'get_menu', 'preview_order'].includes(name) ? data : undefined;
+        emit({ type: 'tool_result', id: call.id, name, ok, blocked: Boolean(g.block), summary: trace.at(-1).summary, data: uiData });
 
         if (ok && name === 'preview_order') {
           convo.state.lastPreview = { confirmation_id: data.confirmation_id, total: data.total, requires_high_value_ack: data.requires_high_value_ack, turn: convo.state.turn };
