@@ -33,39 +33,76 @@ export class LlmQuotaError extends Error {
 }
 
 // Remembers which model last worked, so later turns don't keep hitting an exhausted one.
-let activeIndex = 0;
+let activeModel = null;
+// Models the key can use, read once from the provider's model list, so a backup exists even when the
+// configured names are retired. Only text "flash" models are kept: they are the fast, cheap ones.
+let discovered = [];
+let discoveredAt = 0;
+/** Only for tests: forget what was learned about the models. */
+export function resetModelState() {
+  discovered = [];
+  discoveredAt = 0;
+  activeModel = null;
+}
+async function discoverModels() {
+  if (Date.now() - discoveredAt < 10 * 60 * 1000) return;
+  discoveredAt = Date.now();
+  try {
+    const res = await fetch(`${config.llm.baseUrl}models`, { headers: { authorization: `Bearer ${config.llm.apiKey}` } });
+    if (!res.ok) return;
+    const ids = ((await res.json()).data || []).map((m) => String(m.id).replace(/^models\//, ''));
+    const usable = ids.filter((id) => /flash/.test(id) && !/image|tts|audio|live|embed|vision|robotics/.test(id));
+    const rank = (id) => (/lite/.test(id) ? 0 : 1) + (/preview|exp/.test(id) ? 2 : 0);
+    discovered = usable.sort((a, b) => rank(a) - rank(b) || b.localeCompare(a));
+  } catch {
+    // The list is only a bonus; without it the configured models are still tried.
+  }
+}
 // Last failure per model (status and the start of the provider's message, never the key), shown on /api/health.
 const lastFailures = {};
 export function llmStatus() {
-  return { active_model: models()[activeIndex], models: models(), last_failures: lastFailures };
+  return { active_model: activeModel || config.llm.model, models: models(), last_failures: lastFailures };
 }
-const models = () => [config.llm.model, ...config.llm.fallbackModels.filter((m) => m !== config.llm.model)];
+const models = () => [...new Set([config.llm.model, ...config.llm.fallbackModels, ...discovered])];
 
 async function requestCompletion(body, signal) {
-  const list = models();
+  const ordered = () => {
+    const list = models();
+    return activeModel && list.includes(activeModel) ? [activeModel, ...list.filter((m) => m !== activeModel)] : list;
+  };
+  const queue = ordered();
+  const tried = new Set();
   let last = null;
   let sawQuota = false;
-  for (let step = 0; step < list.length; step++) {
-    const index = (activeIndex + step) % list.length;
+  while (queue.length) {
+    const model = queue.shift();
+    if (tried.has(model)) continue;
+    const first = tried.size === 0;
+    tried.add(model);
     const res = await fetchWithRetry(`${config.llm.baseUrl}chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: `Bearer ${config.llm.apiKey}` },
-      body: JSON.stringify({ ...body, model: list[index] }),
+      body: JSON.stringify({ ...body, model }),
       signal,
-    }, step === 0 ? 3 : 1);
+    }, first ? 3 : 1);
     if (res.ok && res.body) {
-      activeIndex = index;
-      delete lastFailures[list[index]];
+      activeModel = model;
+      delete lastFailures[model];
       return res;
     }
     const text = await res.text().catch(() => '');
     last = { status: res.status, text };
     if (res.status === 429) sawQuota = true;
-    lastFailures[list[index]] = { status: res.status, at: new Date().toISOString(), message: text.replace(/\s+/g, ' ').slice(0, 160) };
+    lastFailures[model] = { status: res.status, at: new Date().toISOString(), message: text.replace(/\s+/g, ' ').slice(0, 300) };
     // Out of quota (429), or the model is unknown or not offered to this key (400/404): try the next model.
     // A bad key (401/403) or a server error is the same for every model, so stop there.
     if (![400, 404, 429].includes(res.status)) break;
-    console.warn(`model ${list[index]} unavailable (${res.status}), trying the next one`);
+    console.warn(`model ${model} unavailable (${res.status}), trying the next one`);
+    // Once a configured name turns out to be wrong, read the provider's list and add what it offers.
+    if (res.status !== 429 && !discovered.length) {
+      await discoverModels();
+      for (const m of ordered()) if (!tried.has(m) && !queue.includes(m)) queue.push(m);
+    }
   }
   if (sawQuota && last?.status !== 401 && last?.status !== 403) throw new LlmQuotaError(last.text.slice(0, 300));
   throw new Error(`LLM request failed (${last?.status}): ${String(last?.text).slice(0, 300)}`);
