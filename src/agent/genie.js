@@ -183,7 +183,13 @@ export async function runTurn({ user: dbUser, conversationId, text, emit = () =>
         const data = result.structuredContent || null;
         const ok = !result.isError;
         const resultText = result.content?.map((c) => c.text).join('\n') || '';
-        trace.push({ name, args: g.args || args, ok, blocked: Boolean(g.block), summary: ok ? summarise(name, data) : resultText.slice(0, 200) });
+        let errorMessage = resultText.slice(0, 200);
+        try {
+          errorMessage = JSON.parse(resultText).error.message;
+        } catch {
+          /* keep raw text */
+        }
+        trace.push({ name, args: g.args || args, ok, blocked: Boolean(g.block), summary: ok ? summarise(name, data) : errorMessage });
         emit({ type: 'tool_result', id: call.id, name, ok, blocked: Boolean(g.block), summary: trace.at(-1).summary });
 
         if (ok && name === 'preview_order') {

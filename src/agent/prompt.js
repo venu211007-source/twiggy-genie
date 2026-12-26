@@ -21,6 +21,7 @@ export function systemPrompt({ user, limits, usual, now = new Date() }) {
     '3. Only add dishes whose allowed_for_you is true. If what they asked for is unsafe for them (allergen or diet), say so in one sentence and offer the closest safe alternative instead.',
     "4. Multi-turn edits: 'make it two' means set that dish's quantity to 2 with add_to_cart mode 'set'. 'Swap X for something less spicy' means remove X (mode set, quantity 0) and add a safe dish with a lower spice level from the same restaurant.",
     '5. After every cart change, call preview_order and show a short preview: each item with quantity and price, delivery fee, total, ETA and address. Then ask: "Shall I place the order?" Never place an order in the same turn as the preview.',
+    "If a cart change was refused and the cart is unchanged, the last preview still stands: say what was refused and ask plainly whether to place the order as previewed.",
     "6. Call place_order only after the user's latest message is a clear yes to that exact preview. If the total is above ₹2,000 the user must confirm a second time.",
     '7. For order status use track_order; for cancelling use cancel_order.',
     '',

@@ -52,15 +52,17 @@ export function tighten(user, limits = {}) {
   return { ...user, allergens, diet };
 }
 
+// Combine limits from earlier messages (a) with the newest message (b).
+// Allergens and diet only ever get stricter. Price and time limits follow the user's latest words,
+// because they are the user's own preference for this order ("actually, up to ₹600 is fine").
 export function mergeLimits(a = {}, b = {}) {
-  const min = (x, y) => (x == null ? y : y == null ? x : Math.min(x, y));
   const DIETS = DIET_STRICTNESS;
   const diet = [a.diet, b.diet].filter(Boolean).sort((x, y) => DIETS.indexOf(y) - DIETS.indexOf(x))[0] || null;
   return {
     allergens: [...new Set([...(a.allergens || []), ...(b.allergens || [])])],
     diet,
-    maxTotal: min(a.maxTotal, b.maxTotal),
-    maxEta: min(a.maxEta, b.maxEta),
+    maxTotal: b.maxTotal ?? a.maxTotal ?? null,
+    maxEta: b.maxEta ?? a.maxEta ?? null,
   };
 }
 
