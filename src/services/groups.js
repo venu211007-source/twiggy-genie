@@ -98,7 +98,7 @@ export async function publicGroup(code, memberSecret) {
   const items = await query('SELECT gi.id, gi.dish_id, gi.quantity, gm.name, gm.id AS member_id FROM group_items gi JOIN group_members gm ON gm.id = gi.member_id WHERE gi.code = $1 ORDER BY gm.name', [g.code]);
   return {
     code: g.code,
-    host_name: (host?.name || 'Your friend').split(' ')[0],
+    host_name: host?.name && !['Guest', 'Eval user'].includes(host.name) ? host.name.split(' ')[0] : 'Your friend',
     restaurant: restaurantSummary(r),
     you: member ? { name: member.name, diet: member.diet, allergens: parse(member.allergens) } : null,
     menu: r.dishes.map((d) => {

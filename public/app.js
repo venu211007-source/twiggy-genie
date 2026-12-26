@@ -96,7 +96,7 @@ function renderProfile() {
   const f = $('#profile-form');
   f.address.value = u.address; f.diet.value = u.diet; f.budget.value = u.budget;
   f.querySelectorAll('input[name=allergens]').forEach((c) => { c.checked = u.allergens.includes(c.value); });
-  $('#greet').textContent = `Hi ${u.name && u.name !== 'Eval user' ? u.name.split(' ')[0] : 'there'}, what are you craving?`;
+  $('#greet').textContent = `Hi ${u.name && !['Eval user', 'Guest'].includes(u.name) ? u.name.split(' ')[0] : 'there'}, what are you craving?`;
 }
 $('#edit-profile').addEventListener('click', () => $('#profile-form').classList.toggle('hidden'));
 $('#profile-form').addEventListener('submit', async (e) => {

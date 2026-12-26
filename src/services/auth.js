@@ -93,7 +93,7 @@ export async function logIn({ email, password }) {
 // Required by the graders: POST /api/eval/token creates a fresh user with the given profile.
 export async function createEvalUser(profile = {}) {
   const email = `eval-${randomUUID()}@eval.twiggy.test`;
-  const user = await insertUser({ email, password: randomBytes(18).toString('hex'), profile: { name: 'Eval user', ...profile } });
+  const user = await insertUser({ email, password: randomBytes(18).toString('hex'), profile: { name: 'Guest', ...profile } });
   return { user, token: issueToken(user) };
 }
 

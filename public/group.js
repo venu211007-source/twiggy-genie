@@ -24,7 +24,11 @@ async function call(path = '', { method = 'GET', body } = {}) {
 
 $('#join-form .allergens').insertAdjacentHTML('beforeend', ALLERGENS.map((a) => `<label><input type="checkbox" name="allergens" value="${a}" />${a.replace('_', ' ')}</label>`).join(''));
 
+let lastJson = '';
 function render(g) {
+  const json = JSON.stringify(g);
+  if (json === lastJson) return; // only redraw when something changed, so buttons don't jump under a tap
+  lastJson = json;
   $('#title').textContent = `${g.host_name}'s order from ${g.restaurant.name}`;
   $('#sub').textContent = `${g.restaurant.cuisine} · ★ ${g.restaurant.rating}${g.you ? ` · You're in as ${g.you.name}` : ''}`;
   $('#join').classList.toggle('hidden', Boolean(g.you));
