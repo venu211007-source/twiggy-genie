@@ -71,9 +71,20 @@ cart_items(user_id → users, dish_id → dishes, quantity)                 prim
 confirmations(id, user_id → users, restaurant_id, cart_hash, total, address, expires_at, used_at)
 orders(id, user_id → users, restaurant_id, confirmation_id unique → confirmations, items jsonb, subtotal, delivery_fee, total, address, prep_minutes, eta_minutes, placed_at, cancelled_at)
 conversations(id, user_id → users, messages jsonb, state jsonb)
+groups(code, host_id → users, restaurant_id → restaurants, status open|closed|ordered, expires_at)
+group_members(id, code → groups, name, diet, allergens jsonb, secret_hash)
+group_items(id, code → groups, member_id → group_members, dish_id → dishes, quantity)
 ```
 
 Every cart line, confirmation, order and conversation has a `user_id`, and every query filters on it. The MCP server is created per request for the token's user, so a tool has no way to reach another user's data.
+
+## Group orders (bonus)
+
+The host starts a group for the restaurant in their cart and shares `/g/<code>`. Friends need no account: joining stores their name, diet and allergies and gives their browser a random secret (only its SHA-256 hash is stored). Each dish a friend adds is checked against that friend's own profile, must come from the group's restaurant, and is limited in number. The friends' dishes appear in the host's `view_cart` with `added_by`, so Genie and external MCP clients see them too. `preview_order` re-checks every friend's dish against that friend's profile and fingerprints all lines into the confirmation id, so the usual rule holds: one preview, one yes, one order. Placing the order clears the friends' dishes and closes the group. A group link expires after 6 hours.
+
+## Time-of-day suggestions (bonus)
+
+`GET /api/suggestions` picks the meal for the current hour in India (breakfast, lunch, evening snacks, dinner, late night), looks at open restaurants of fitting cuisines in the user's city, keeps only dishes allowed for the user, and returns the best-rated one per restaurant. The web app shows them as a row of cards with Add buttons.
 
 ## Delivery ETA and the order simulator
 
