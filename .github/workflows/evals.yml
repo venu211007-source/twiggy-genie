@@ -1,0 +1,37 @@
+# Runs the M6 eval script against the live deployment and commits the results,
+# so the numbers in the README come from a reproducible run anyone can repeat.
+name: evals
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Live app URL
+        required: true
+        default: https://twiggy-genie-joqw.onrender.com
+      count:
+        description: Number of sample intents to run (25 minimum for the brief)
+        required: true
+        default: "30"
+permissions:
+  contents: write
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Wake the free Render service
+        run: curl -s --retry 6 --retry-delay 15 --max-time 90 "${{ inputs.base_url }}/api/health"
+      - name: Run evals
+        run: node evals/run-evals.js --base "${{ inputs.base_url }}" --count "${{ inputs.count }}" --pause 6000
+      - name: Commit results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add evals/results/latest.json evals/results/latest.md
+          git commit -m "Eval results from live deployment" || echo "no changes"
+          git push

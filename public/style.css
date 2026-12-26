@@ -50,3 +50,5 @@ button.icon.on { background:var(--brand); color:#fff; }
 .typing::after { content:'▍'; animation: blink 1s infinite; }
 @keyframes blink { 50% { opacity:0; } }
 @media (max-width: 860px) { .app { grid-template-columns:1fr; } .side { max-height:38vh; border-top:1px solid var(--line); } .chat { border-right:0; } .msg, .trace { max-width:92%; } }
+button.secondary { background:#fff; color:var(--brand-dark); border:1px solid var(--brand); border-radius:8px; padding:9px 14px; font:inherit; cursor:pointer; width:100%; }
+.demo { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }

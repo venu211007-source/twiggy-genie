@@ -43,6 +43,22 @@ async function onAuth(path, form) {
 }
 $('#login-form').addEventListener('submit', (e) => { e.preventDefault(); onAuth('/auth/login', e.target); });
 $('#signup-form').addEventListener('submit', (e) => { e.preventDefault(); onAuth('/auth/signup', e.target); });
+// Demo account: uses the same endpoint as the graders' tests, so no password is needed to try the app.
+$('#demo').addEventListener('click', async () => {
+  $('#auth-error').textContent = '';
+  try {
+    const f = formData($('#signup-form'));
+    const { token } = await api('/eval/token', { method: 'POST', body: { city: f.city, diet: f.diet, allergens: f.allergens, budget: f.budget || 500 } });
+    state.token = token;
+    localStorage.setItem('twiggy_token', token);
+    localStorage.removeItem('twiggy_convo');
+    state.conversationId = null;
+    state.user = await api('/me');
+    showApp();
+  } catch (e) {
+    $('#auth-error').textContent = e.message;
+  }
+});
 $('#logout').addEventListener('click', () => { localStorage.clear(); location.reload(); });
 
 // ---------- profile ----------
