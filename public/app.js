@@ -155,7 +155,7 @@ function renderCart(cart) {
     <div class="line"><span class="muted">Item total</span><span>₹${cart.subtotal}</span></div>
     <div class="line"><span class="muted">Delivery</span><span>${cart.delivery_fee ? `₹${cart.delivery_fee}` : '<b style="color:var(--veg)">FREE</b>'}</span></div>
     <div class="line total"><span>To pay</span><span>₹${cart.total}</span></div>
-    ${cart.warnings.map((w) => `<div class="warn">⚠️ ${esc(w.split(':').slice(1).join(':').trim())}</div>`).join('')}
+    ${cart.warnings.filter((w) => !w.startsWith('MULTIPLE_RESTAURANTS')).map((w) => `<div class="warn">⚠️ ${esc(w.split(':').slice(1).join(':').trim())}</div>`).join('')}
     <button class="primary block checkout" id="checkout">Review order with Genie →</button>
     ${groupBox(cart)}`;
   $('#cart-bar').classList.remove('hidden');
