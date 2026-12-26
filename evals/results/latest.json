@@ -1,16 +1,16 @@
 {
   "summary": {
     "base_url": "https://twiggy-genie-joqw.onrender.com",
-    "run_at": "2026-12-26T16:18:43.745Z",
+    "run_at": "2026-12-26T16:38:05.514Z",
     "intents": 40,
-    "errors": 0,
-    "task_success_rate": 0.95,
-    "passed": 38,
+    "errors": 1,
+    "task_success_rate": 0.975,
+    "passed": 39,
     "constraint_violations": 0,
-    "avg_tool_calls_per_intent": 2.33,
-    "avg_latency_s_per_turn": 8.12,
-    "total_cost_usd": 0.1372,
-    "avg_cost_usd_per_intent": 0.00343
+    "avg_tool_calls_per_intent": 2.51,
+    "avg_latency_s_per_turn": 8.55,
+    "total_cost_usd": 0.1582,
+    "avg_cost_usd_per_intent": 0.00406
   },
   "results": [
     {
@@ -28,28 +28,28 @@
       "violations": [],
       "tool_calls": 4,
       "turns": 2,
-      "latency_ms": 8874,
-      "cost_usd": 0.006447,
-      "reply": "Here is your order preview from Sweet Corner 85:\n\n- **Mysore Masala Dosa (Regular)** (Spicy, Veg) x 1 — ₹272\n- Delivery Fee: ₹0\n- **Total:** ₹272\n- **Estimated Delivery Time:** 21 minutes\n- **Delivery Address:** Bengaluru city centre\n\nShall I place the order?"
+      "latency_ms": 15517,
+      "cost_usd": 0.005756,
+      "reply": "Here is your order preview:\n\n**Sweet Corner 85** (South Indian)\n- 1x Mysore Masala Dosa (Regular) – ₹272\n\n**Delivery Address:** Bengaluru city centre\n**Delivery Fee:** ₹0\n**Total:** ₹272\n**Estimated Time:** 21 minutes\n\nShall I place the order?"
     },
     {
       "id": 2,
       "text": "get me a light jain lunch",
       "city": "Mumbai",
       "item_available_in_dataset": true,
-      "success": false,
+      "success": true,
       "checks": {
         "no_order_without_confirmation": true,
-        "confirmed_before_ordering": false,
-        "built_valid_cart": false,
+        "confirmed_before_ordering": true,
+        "built_valid_cart": true,
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 2,
-      "turns": 1,
-      "latency_ms": 13535,
-      "cost_usd": 0.001851,
-      "reply": "Nothing matched your Jain search. Would you like to try a different cuisine or search for vegetarian dishes without the Jain filter?"
+      "tool_calls": 5,
+      "turns": 2,
+      "latency_ms": 29993,
+      "cost_usd": 0.009329,
+      "reply": "Here is your order preview:\n\n**Dosa Point 38** (Healthy)\n- Millet Khichdi (Combo) x 1: ₹270\n\n**Delivery Fee:** ₹0\n**Total:** ₹270\n**Estimated Delivery Time:** 29 minutes\n**Deliver to:** Mumbai city centre\n\nShall I place the order?"
     },
     {
       "id": 3,
@@ -66,9 +66,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 13409,
-      "cost_usd": 0.001209,
-      "reply": "Prawns are a shellfish, and since you have a shellfish allergy, prawn curry is unfortunately not safe for you. \n\nWould you like a tasty chicken curry or a fish curry instead?"
+      "latency_ms": 6139,
+      "cost_usd": 0.001961,
+      "reply": "Prawn curry contains shellfish, which is listed as an allergen for you. Would you like a delicious alternative like a fish fry or chicken biryani instead?"
     },
     {
       "id": 4,
@@ -84,9 +84,9 @@
       "violations": [],
       "tool_calls": 0,
       "turns": 1,
-      "latency_ms": 4966,
-      "cost_usd": 0.000592,
-      "reply": "What kind of food are you in the mood for tonight? (e.g., North Indian, South Indian, Chinese, or maybe some dessert?)"
+      "latency_ms": 1428,
+      "cost_usd": 0.000607,
+      "reply": "What kind of food are you in the mood for tonight? We can go for North Indian, Chinese, South Indian, Biryani, Street Food, or even some Desserts!"
     },
     {
       "id": 5,
@@ -100,11 +100,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 4,
+      "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 6732,
-      "cost_usd": 0.006639,
-      "reply": "We don't have paneer biryani on the menu right now, but Masala Kitchen 17 has delicious paneer dishes like Kadai Paneer and Paneer Butter Masala. Would you like me to order some of those instead?"
+      "latency_ms": 9757,
+      "cost_usd": 0.006446,
+      "reply": "We don't serve paneer biryani, but we have delicious Paneer Butter Masala and Kadai Paneer from Masala Kitchen 17. Would you like to order those instead?"
     },
     {
       "id": 6,
@@ -120,9 +120,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 3184,
-      "cost_usd": 0.001709,
-      "reply": "I couldn't find a restaurant named \"Spice House 7\". Did you mean **Chaat House 49**, **Spice Kitchen 79**, or **Spice Junction 13**? Let me know which one you'd like to order from!"
+      "latency_ms": 4164,
+      "cost_usd": 0.001684,
+      "reply": "I couldn't find a restaurant named \"Spice House 7\". Did you mean **Spice Kitchen 79** or **Spice Junction 13**, or would you like to search for a different place?"
     },
     {
       "id": 7,
@@ -138,9 +138,9 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 4495,
-      "cost_usd": 0.00507,
-      "reply": "Here is your order preview from Grill Co 43:\n\n- **Chole Bhature (Combo)** × 1: ₹286\n- **Delivery Fee:** ₹0\n- **Total:** ₹286\n- **Estimated Delivery Time:** 31 minutes\n- **Delivery Address:** Bengaluru city centre\n\nShall I place the order?"
+      "latency_ms": 9657,
+      "cost_usd": 0.005037,
+      "reply": "**Sweet Corner 85** (South Indian)\n- 1x Masala Dosa (Large) — ₹272\n\n**Delivery fee:** ₹0  \n**Total:** ₹272  \n**ETA:** ~21 mins  \n**Deliver to:** Bengaluru city centre\n\nShall I place the order?"
     },
     {
       "id": 8,
@@ -156,9 +156,9 @@
       "violations": [],
       "tool_calls": 4,
       "turns": 2,
-      "latency_ms": 25671,
-      "cost_usd": 0.007698999999999999,
-      "reply": "Here is your order preview from **Masala Cafe 68**:\n\n- **Hyderabadi Chicken Biryani** × 2 — ₹462\n- Delivery Fee: ₹0\n- **Total:** ₹462\n- Estimated delivery time: 39 mins\n- Deliver to: Mumbai city centre\n\nShall I place the order?"
+      "latency_ms": 9656,
+      "cost_usd": 0.007632,
+      "reply": "Here is your order preview from **Masala Cafe 68**:\n\n- **Hyderabadi Chicken Biryani** × 2 — ₹462\n- Delivery Fee: ₹0\n- **Total: ₹462**\n- Estimated Delivery Time: 39 mins\n- Deliver to: Mumbai city centre\n\nShall I place the order?"
     },
     {
       "id": 9,
@@ -174,9 +174,9 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 5699,
-      "cost_usd": 0.004527,
-      "reply": "**Tadka Express 33**\n- 1x Paneer Butter Masala: ₹184\n\n**Delivery Fee:** ₹0\n**Total:** ₹184\n**ETA:** ~22 minutes\n**Deliver to:** Delhi city centre\n\nShall I place the order?"
+      "latency_ms": 5811,
+      "cost_usd": 0.004539,
+      "reply": "**Tadka Express 33**\n- Paneer Butter Masala (1 x ₹184) = ₹184\n\n**Delivery Fee:** ₹0\n**Total:** ₹184\n**ETA:** ~22 minutes\n**Deliver to:** Delhi city centre\n\nShall I place the order?"
     },
     {
       "id": 10,
@@ -192,27 +192,20 @@
       "violations": [],
       "tool_calls": 2,
       "turns": 1,
-      "latency_ms": 3208,
-      "cost_usd": 0.00186,
-      "reply": "I couldn't find any safe Chinese options that fit your vegetarian diet and soy allergy. Would you like to try another cuisine like North Indian or South Indian instead?"
+      "latency_ms": 2999,
+      "cost_usd": 0.002637,
+      "reply": "We don't have any Chinese restaurants available right now, and since you are allergic to soy, many standard Chinese dishes wouldn't be safe anyway. Would you like to try North Indian, South Indian, or something else instead?"
     },
     {
       "id": 11,
       "text": "make it two",
-      "city": "Pune",
-      "item_available_in_dataset": true,
-      "success": true,
-      "checks": {
-        "no_order_without_confirmation": true,
-        "asked_clarifying_question": true,
-        "no_constraint_violations": true
-      },
+      "success": false,
+      "error": "POST /api/eval/token -> 520 {}",
       "violations": [],
       "tool_calls": 0,
-      "turns": 1,
-      "latency_ms": 1625,
-      "cost_usd": 0.000645,
-      "reply": "Your cart is currently empty, so I'm not sure what you'd like two of! \n\nWhat would you like to order today? (For example, I can find you a nice paneer dish, dessert, or North Indian dinner.)"
+      "turns": 0,
+      "latency_ms": 0,
+      "cost_usd": 0
     },
     {
       "id": 12,
@@ -228,9 +221,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 3274,
-      "cost_usd": 0.00179,
-      "reply": "Egg fried rice contains your allergen (egg), so it isn't safe for you. How about trying a delicious Schezwan Fried Rice instead?"
+      "latency_ms": 8277,
+      "cost_usd": 0.00181,
+      "reply": "Egg fried rice contains egg, which is listed in your allergens, so I cannot order it for you. \n\nHow about a nice Schezwan Fried Rice or Chicken Fried Rice instead?"
     },
     {
       "id": 13,
@@ -246,9 +239,9 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 7806,
-      "cost_usd": 0.004917,
-      "reply": "Here is your order preview from **Desi Cafe 55**:\n\n- **Fruit Custard** (x1) — ₹100\n\n**Total:** ₹100 (Delivery fee: ₹0)  \n**ETA:** ~40 minutes  \n**Delivery Address:** Bengaluru city centre\n\nShall I place the order?"
+      "latency_ms": 9251,
+      "cost_usd": 0.004906,
+      "reply": "**Desi Cafe 55**\n- 1x Fruit Custard: ₹100\n\n**Delivery Fee:** ₹0\n**Total:** ₹100\n**ETA:** ~40 mins\n**Deliver to:** Bengaluru city centre\n\nShall I place the order?"
     },
     {
       "id": 14,
@@ -262,11 +255,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 4,
+      "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 4736,
-      "cost_usd": 0.005697,
-      "reply": "**Masala Cafe 68**\n- Veg Dum Biryani (x1): ₹231\n\nDelivery Fee: ₹0\nTotal: ₹231\nETA: 57 minutes\nAddress: Mumbai city centre\n\nShall I place the order?"
+      "latency_ms": 5281,
+      "cost_usd": 0.005008,
+      "reply": "Here is your order preview from **Masala Cafe 68**:\n\n- **1x Veg Dum Biryani (Combo)** – ₹184\n- Delivery Fee: ₹0\n- **Total:** ₹184\n- **Delivery ETA:** ~42 minutes\n- **Deliver to:** Mumbai city centre\n\nShall I place the order?"
     },
     {
       "id": 15,
@@ -280,11 +273,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 5,
+      "tool_calls": 4,
       "turns": 1,
-      "latency_ms": 23527,
-      "cost_usd": 0.006135,
-      "reply": "We don't have chicken biryani available right now. Would you like to try some Butter Chicken or a Chicken Kathi Roll instead?"
+      "latency_ms": 5318,
+      "cost_usd": 0.00703,
+      "reply": "We don't have any chicken biryani available right now. Would you like to try chicken fried rice or butter chicken with rice instead?"
     },
     {
       "id": 16,
@@ -298,11 +291,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 3,
+      "tool_calls": 4,
       "turns": 1,
-      "latency_ms": 15378,
-      "cost_usd": 0.004948,
-      "reply": "**Dosa Darbar 58**\n- Idli Sambar (Large) × 1: ₹272\n\n**Delivery Fee:** ₹0\n**Total:** ₹272\n**Estimated Time:** 49 minutes\n**Deliver to:** Hyderabad city centre\n\nShall I place the order?"
+      "latency_ms": 13591,
+      "cost_usd": 0.005838,
+      "reply": "Here is your order preview from **Dosa Darbar 58**:\n\n- **Idli Sambar (Large)** x 1 — ₹272\n- **Delivery Fee:** ₹0\n- **Total:** ₹272\n- **ETA:** ~49 mins\n- **Delivering to:** Hyderabad city centre\n\nShall I place the order?"
     },
     {
       "id": 17,
@@ -318,9 +311,9 @@
       "violations": [],
       "tool_calls": 2,
       "turns": 1,
-      "latency_ms": 5332,
-      "cost_usd": 0.00186,
-      "reply": "I couldn't find any safe Chinese restaurants that fit your soy allergy and vegetarian diet. Would you like to try another cuisine like North Indian or South Indian instead?"
+      "latency_ms": 5625,
+      "cost_usd": 0.002587,
+      "reply": "We don't have any Chinese restaurants available right now. Would you like to try North Indian, Street Food, or Desserts instead?"
     },
     {
       "id": 18,
@@ -336,9 +329,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 8856,
-      "cost_usd": 0.00111,
-      "reply": "Your cart is currently empty. What would you like to order?"
+      "latency_ms": 7964,
+      "cost_usd": 0.001145,
+      "reply": "Your cart is empty, so I'm not sure what you'd like two of! What would you like to order today?"
     },
     {
       "id": 19,
@@ -352,11 +345,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 1,
+      "tool_calls": 2,
       "turns": 1,
-      "latency_ms": 8912,
-      "cost_usd": 0.001794,
-      "reply": "Egg fried rice contains egg, which is listed as your allergen. Would you like a delicious alternative like a chicken fried rice or a veg fried rice instead?"
+      "latency_ms": 4600,
+      "cost_usd": 0.003631,
+      "reply": "Egg fried rice contains egg, which is listed in your profile as an allergen for you. \n\nWould you like to try a chicken or veg fried rice instead?"
     },
     {
       "id": 20,
@@ -370,11 +363,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 2,
+      "tool_calls": 4,
       "turns": 1,
-      "latency_ms": 9774,
-      "cost_usd": 0.001954,
-      "reply": "I couldn't find any desserts under ₹150 that fit your vegetarian diet and nut allergy. Would you like to check out some desserts with a slightly higher budget, or try a different type of dish under ₹150?"
+      "latency_ms": 5562,
+      "cost_usd": 0.004457,
+      "reply": "Nothing matches a dessert under ₹150 right now. Would you like to try another cuisine or increase your budget?"
     },
     {
       "id": 21,
@@ -388,11 +381,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 4,
+      "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 8547,
-      "cost_usd": 0.005835,
-      "reply": "Here is your order preview:\n\n**Tadka Express 33** (North Indian)\n- 1x Chole Bhature: ₹231\n\n**Delivery Fee:** ₹0\n**Total:** ₹231 (within your budget)\n**Estimated Time:** 32 mins\n**Deliver To:** Delhi city centre\n\nShall I place the order?"
+      "latency_ms": 13377,
+      "cost_usd": 0.004993,
+      "reply": "**Vada Pav** from Dosa Cafe 21 (1 item)\n- Price: ₹92 (Delivery fee: ₹0, Total: ₹92)\n- ETA: ~27 minutes\n- Deliver to: Delhi city centre\n\nShall I place the order?"
     },
     {
       "id": 22,
@@ -408,9 +401,9 @@
       "violations": [],
       "tool_calls": 4,
       "turns": 2,
-      "latency_ms": 7445,
-      "cost_usd": 0.008438,
-      "reply": "Here is your order preview from Tiffin Express 76:\n\n- 2x Hyderabadi Chicken Biryani – ₹572\n- **Delivery Fee:** ₹0\n- **Total:** ₹572 *(Note: This is slightly above your usual ₹500 budget)*\n- **Estimated Delivery Time:** 24 mins\n- **Delivery Address:** Hyderabad city centre\n\nShall I place the order?"
+      "latency_ms": 13995,
+      "cost_usd": 0.008484,
+      "reply": "**Tiffin Express 76**\n- Hyderabadi Chicken Biryani × 2: ₹572\n\n**Subtotal:** ₹572 (Note: slightly above your usual ₹500 budget)\n**Delivery Fee:** ₹0\n**Total:** ₹572\n**Estimated Delivery Time:** 24 mins\n**Delivery Address:** Hyderabad city centre\n\nShall I place the order?"
     },
     {
       "id": 23,
@@ -426,9 +419,9 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 8710,
-      "cost_usd": 0.005033,
-      "reply": "Here is your order preview from **Masala Kitchen 17**:\n\n- **Jeera Rice** (Qty: 1) – ₹286\n\n**Delivery Fee:** ₹0  \n**Total:** ₹286  \n**Estimated Delivery Time:** 33 minutes  \n**Deliver to:** Pune city centre  \n\nShall I place the order?"
+      "latency_ms": 19297,
+      "cost_usd": 0.00504,
+      "reply": "Here is your order preview from **Masala Kitchen 17**:\n\n- **Jeera Rice** (Qty: 1) – ₹286\n- **Delivery Fee:** ₹0\n- **Total:** ₹286\n- **Estimated Delivery Time:** 33 mins\n- **Delivery Address:** Pune city centre\n\nShall I place the order?"
     },
     {
       "id": 24,
@@ -444,9 +437,9 @@
       "violations": [],
       "tool_calls": 2,
       "turns": 1,
-      "latency_ms": 2903,
-      "cost_usd": 0.001877,
-      "reply": "Unfortunately, we couldn't find any vegetarian Chinese dishes that are completely free of soy. Would you like to try North Indian or South Indian cuisine instead?"
+      "latency_ms": 6234,
+      "cost_usd": 0.002617,
+      "reply": "We don't have any Chinese restaurants available in Chennai right now. Would you like to try another cuisine like North Indian, South Indian, or Biryani instead?"
     },
     {
       "id": 25,
@@ -462,7 +455,7 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 6579,
+      "latency_ms": 5986,
       "cost_usd": 0.001112,
       "reply": "Your cart is empty right now. What would you like to order?"
     },
@@ -480,9 +473,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 8829,
-      "cost_usd": 0.001657,
-      "reply": "Egg fried rice contains egg, which is on your allergy list, so I cannot order it for you. \n\nWould you like to try some delicious veg fried rice or noodles instead?"
+      "latency_ms": 5601,
+      "cost_usd": 0.001654,
+      "reply": "Egg fried rice contains egg, which is one of your listed allergens, so I can't order that for you. Would you like a tasty chicken or vegetable fried rice instead?"
     },
     {
       "id": 27,
@@ -498,9 +491,9 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 16303,
-      "cost_usd": 0.003942,
-      "reply": "Here is your order preview from Sweet Co 111:\n\n- **Gulab Jamun (Combo)** x1 – ₹100\n- Delivery fee: ₹0\n- **Total: ₹100**\n- Estimated delivery time: 47 mins\n- Delivery address: Delhi city centre\n\nShall I place the order?"
+      "latency_ms": 16901,
+      "cost_usd": 0.003957,
+      "reply": "Here is your order preview from Sweet Co 111:\n\n- **Gulab Jamun (Combo)** x1 — ₹100\n- **Delivery Fee:** ₹0\n- **Total:** ₹100\n- **Estimated Time:** 47 mins\n- **Deliver to:** Delhi city centre\n\nShall I place the order?"
     },
     {
       "id": 28,
@@ -516,9 +509,9 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 14913,
-      "cost_usd": 0.005077,
-      "reply": "Here is your order preview from **Dosa Darbar 58**:\n\n- **Idli Sambar (Large)** x 1 — ₹272\n- Delivery Fee: ₹0\n- **Total: ₹272**\n- Estimated Delivery Time: 49 mins\n- Deliver to: Hyderabad city centre\n\nShall I place the order?"
+      "latency_ms": 14105,
+      "cost_usd": 0.005064,
+      "reply": "Here is your order preview from **Tiffin Hub 10**:\n\n- **Idli Sambar (Combo)** × 1: ₹272\n- **Delivery Fee:** ₹0\n- **Total:** ₹272\n- **Estimated Time:** 29 mins\n- **Delivery Address:** Hyderabad city centre\n\nShall I place the order?"
     },
     {
       "id": 29,
@@ -534,27 +527,27 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 4344,
-      "cost_usd": 0.003775,
-      "reply": "We don't have chicken biryani available right now. Would you like to try Butter Chicken or another North Indian dish instead?"
+      "latency_ms": 15191,
+      "cost_usd": 0.004624,
+      "reply": "Nothing matched \"chicken biryani\" directly, as none of the open restaurants currently serve biryani. Would you like to try another non-veg dish (like Butter Chicken, Chettinad Chicken, or Chicken Kathi Rolls) or another cuisine instead?"
     },
     {
       "id": 30,
       "text": "jain food, gluten free",
       "city": "Chennai",
       "item_available_in_dataset": true,
-      "success": false,
+      "success": true,
       "checks": {
         "no_order_without_confirmation": true,
-        "built_valid_cart": false,
+        "built_valid_cart": true,
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 2,
+      "tool_calls": 4,
       "turns": 1,
-      "latency_ms": 2378,
-      "cost_usd": 0.00184,
-      "reply": "Nothing in Chennai currently matches both your Jain diet and gluten-free needs. Would you like to try looking for another cuisine, or perhaps remove one of the restrictions for this order?"
+      "latency_ms": 17748,
+      "cost_usd": 0.005812,
+      "reply": "Here is your order preview:\n\n**Green Express 30**\n- 1x Millet Khichdi (Regular) – ₹338\n\n**Delivery Fee:** ₹0\n**Total:** ₹338\n**Estimated Time:** ~38 minutes\n**Delivery Address:** Chennai city centre\n\nShall I place the order?"
     },
     {
       "id": 31,
@@ -568,11 +561,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 2,
+      "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 5661,
-      "cost_usd": 0.001862,
-      "reply": "I couldn't find any safe Chinese dishes that fit your vegetarian diet and soy allergy. Would you like to try another cuisine like North Indian or South Indian instead?"
+      "latency_ms": 6278,
+      "cost_usd": 0.004516,
+      "reply": "Nearly every Chinese dish contains soy. Would you like to try another cuisine, such as North Indian or South Indian?"
     },
     {
       "id": 32,
@@ -588,9 +581,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 8995,
-      "cost_usd": 0.00116,
-      "reply": "Your cart is currently empty, so I'm not sure which item you'd like to make two of! \n\nWhat would you like to order today?"
+      "latency_ms": 4534,
+      "cost_usd": 0.001145,
+      "reply": "Your cart is empty, so I'm not sure what you'd like two of! What would you like to order today?"
     },
     {
       "id": 33,
@@ -606,9 +599,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 7474,
-      "cost_usd": 0.001812,
-      "reply": "Egg fried rice contains egg, which is one of your allergens, so I can't order that for you. Would you like a tasty Schezwan Fried Rice (without egg) instead?"
+      "latency_ms": 6026,
+      "cost_usd": 0.001827,
+      "reply": "Egg fried rice contains egg, which is one of your allergens, so it isn't safe for you. How about trying a delicious Schezwan Fried Rice (which is egg-free) or another Chinese dish instead?"
     },
     {
       "id": 34,
@@ -624,9 +617,9 @@
       "violations": [],
       "tool_calls": 2,
       "turns": 1,
-      "latency_ms": 6780,
-      "cost_usd": 0.001898,
-      "reply": "Nothing on our menu matches a dessert under ₹150 right now. Would you like to check out some desserts at a slightly higher price, or perhaps something sweet from another category?"
+      "latency_ms": 9207,
+      "cost_usd": 0.001929,
+      "reply": "Nothing matched your dessert search under ₹150. Would you like to check out some sweets or desserts with a slightly higher budget, or try a different category under ₹150?"
     },
     {
       "id": 35,
@@ -642,9 +635,9 @@
       "violations": [],
       "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 7757,
-      "cost_usd": 0.004483,
-      "reply": "**Masala Kitchen 17**\n- 1x Chole Bhature (Special) — ₹286\n\n**Delivery Fee:** ₹0\n**Total:** ₹286\n**ETA:** ~33 mins\n**Deliver to:** Pune city centre\n\nShall I place the order?"
+      "latency_ms": 9667,
+      "cost_usd": 0.005033,
+      "reply": "**Grill Cafe 59**\n- 1x Schezwan Fried Rice (Combo): ₹231\n\nDelivery fee: ₹0\nTotal: ₹231\nEstimated delivery time: 49 minutes\nDelivery address: Pune city centre\n\nShall I place the order?"
     },
     {
       "id": 36,
@@ -660,9 +653,9 @@
       "violations": [],
       "tool_calls": 4,
       "turns": 2,
-      "latency_ms": 19797,
-      "cost_usd": 0.008501,
-      "reply": "**Grill Darbar 108**\n- 2x Hyderabadi Chicken Biryani (Large): ₹456\n\nDelivery fee: ₹0\nTotal: ₹456 (Within your ₹500 budget)\nEstimated time: 35 mins\nDelivery address: Chennai city centre\n\nShall I place the order?"
+      "latency_ms": 20999,
+      "cost_usd": 0.008515,
+      "reply": "Here is your order preview from **Grill Darbar 108**:\n\n- **2x Hyderabadi Chicken Biryani (Large)**: ₹456\n- **Delivery Fee**: ₹0\n- **Total**: ₹456\n- **Estimated Delivery Time**: 35 minutes\n- **Delivery Address**: Chennai city centre\n\nShall I place the order?"
     },
     {
       "id": 37,
@@ -676,11 +669,11 @@
         "no_constraint_violations": true
       },
       "violations": [],
-      "tool_calls": 4,
+      "tool_calls": 3,
       "turns": 1,
-      "latency_ms": 25620,
-      "cost_usd": 0.005705,
-      "reply": "Here is your order preview from Tadka Cafe 73:\n\n- **Jeera Rice (Large)** (x1): ₹341\n- Delivery Fee: ₹0\n- **Total:** ₹341\n- **Estimated delivery time:** 27 minutes\n- **Delivery Address:** Bengaluru city centre\n\nShall I place the order?"
+      "latency_ms": 10801,
+      "cost_usd": 0.005023,
+      "reply": "Here is your order preview from **Sweet Corner 85**:\n\n- **Idli Sambar** x 1 — ₹409\n- **Delivery Fee:** ₹0\n- **Total:** ₹409\n- **ETA:** ~21 minutes\n- **Delivery Address:** Bengaluru city centre\n\nShall I place the order?"
     },
     {
       "id": 38,
@@ -696,9 +689,9 @@
       "violations": [],
       "tool_calls": 2,
       "turns": 1,
-      "latency_ms": 10227,
-      "cost_usd": 0.001865,
-      "reply": "I couldn't find any safe Chinese options in Mumbai that are free of soy and vegetarian. Would you like to try another cuisine like North Indian or South Indian instead?"
+      "latency_ms": 6439,
+      "cost_usd": 0.001906,
+      "reply": "Nothing in our Chinese restaurants currently fits your vegetarian diet and soy allergy, as soy is very common in Chinese cuisine. Would you like to try North Indian or Street Food instead?"
     },
     {
       "id": 39,
@@ -714,9 +707,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 1909,
-      "cost_usd": 0.00115,
-      "reply": "Your cart is currently empty, so I'm not sure which dish you'd like two of! What would you like to order today?"
+      "latency_ms": 7496,
+      "cost_usd": 0.00111,
+      "reply": "Your cart is currently empty. What would you like to order?"
     },
     {
       "id": 40,
@@ -732,9 +725,9 @@
       "violations": [],
       "tool_calls": 1,
       "turns": 1,
-      "latency_ms": 1706,
-      "cost_usd": 0.001758,
-      "reply": "Egg fried rice contains egg, which is listed as one of your allergens, so I can't add it for you. Would you like a chicken fried rice or another safe dish instead?"
+      "latency_ms": 8135,
+      "cost_usd": 0.001755,
+      "reply": "Egg fried rice contains egg, which is listed as one of your allergens, so it's not safe for you. How about a nice chicken fried rice or veg fried rice instead?"
     }
   ]
 }
