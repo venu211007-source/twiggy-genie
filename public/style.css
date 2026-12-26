@@ -193,3 +193,6 @@ fieldset input { display: none; }
   .msg, .bot-row { max-width: 92%; }
   .cards, .trace, .meta, .preview { margin-left: 0; }
 }
+/* Layout fixes: keep wide card rows inside the chat column, and never squash cards vertically */
+.layout > *, .chat { min-width: 0; }
+.messages > * { flex-shrink: 0; }
