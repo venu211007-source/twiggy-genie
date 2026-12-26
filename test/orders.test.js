@@ -97,3 +97,10 @@ test('search applies ETA, price and spice filters', async () => {
     }
   }
 });
+
+test('a free-text query with no name match falls back to the other filters', async () => {
+  const token = await t.evalUser({ diet: 'jain', allergens: [], city: 'Mumbai' });
+  const res = await t.call('GET', '/api/restaurants?q=light%20jain%20lunch', null, token);
+  assert.ok(res.body.count > 0);
+  for (const r of res.body.restaurants) for (const d of r.top_dishes) assert.ok(d.jain_friendly && d.veg_type === 'veg');
+});

@@ -73,7 +73,9 @@ export function dishView(dish, user, restaurant) {
 }
 
 const STOPWORDS = new Set(
-  'a an the and or for from with without me my i im want some something order get please food dish dishes meal under below above less more than that this any near nearby give find show cheap quick fast good nice best'.split(' '),
+  ('a an the and or for from with without me my i im want some something order get please food dish dishes meal under below above less more than that this any near nearby give find show cheap quick fast good nice best ' +
+    // diet, allergen and meal words are handled by profile filters, not by matching dish names
+    'jain veg vegetarian vegan nonveg eggetarian gluten dairy nut nuts peanut soy free allergy allergic light heavy lunch dinner breakfast snack snacks spicy mild').split(' '),
 );
 
 function tokens(text) {
@@ -94,6 +96,16 @@ function textScore(haystack, qTokens) {
  * which dishes count; a restaurant is returned when at least one of its dishes passes.
  */
 export function searchRestaurants(user, f = {}) {
+  const result = searchOnce(user, f);
+  // If the free-text part matched nothing, try again without it rather than returning an empty list.
+  if (!result.count && tokens(f.query).length) {
+    const relaxed = searchOnce(user, { ...f, query: undefined });
+    if (relaxed.count) return { ...relaxed, applied_filters: { ...relaxed.applied_filters, query: f.query }, note: `No dish or restaurant name matched "${f.query}". Showing the closest options that fit every other filter.` };
+  }
+  return result;
+}
+
+function searchOnce(user, f = {}) {
   const city = f.city ? normaliseCity(f.city) : user.city;
   if (f.city && !city) throw new AppError('BAD_CITY', 'Twiggy serves Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune');
   const qTokens = tokens(f.query);
