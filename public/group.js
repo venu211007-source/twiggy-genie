@@ -35,7 +35,7 @@ function render(g) {
   $('#items').innerHTML = g.items.length
     ? g.items.map((i) => `<div class="line"><span>${i.quantity} × ${esc(i.name)} <span class="muted small">· ${esc(i.added_by)}</span></span><span>₹${i.price * i.quantity} ${i.mine ? `<button class="x" data-del="${i.id}">✕</button>` : ''}</span></div>`).join('')
     : '<div class="empty">Nothing yet. Be the first to add a dish!</div>';
-  if (g.you && g.your_share) $('#items').insertAdjacentHTML('beforeend', `<div class="line total"><span>💸 Your share to pay ${esc(g.host_name)}</span><span>₹${g.your_share}</span></div>`);
+  if (g.you && g.your_share) $('#items').insertAdjacentHTML('beforeend', `<div class="line total"><span>💸 Your share${g.host_name === 'Your friend' ? ' (pay whoever places the order)' : ` to pay ${esc(g.host_name)}`}</span><span>₹${g.your_share}</span></div>`);
   $('#menu').innerHTML = g.menu.map((d) => `<div class="dish">${vmark(d.veg_type)}<span class="name">${esc(d.name)}<small>⭐ ${d.rating}${g.you && !d.allowed_for_you ? ` · <span style="color:var(--bad)">${esc(d.blocked_reasons[0])}</span>` : ''}</small></span>
     <span class="price">₹${d.price}</span><button class="add" data-add="${d.id}" ${!g.you || !d.allowed_for_you ? 'disabled' : ''}>ADD</button></div>`).join('');
 }
