@@ -49,6 +49,7 @@ export async function previewOrder(user, { address } = {}) {
     // One entry per restaurant: each is placed as its own order with its own delivery.
     orders: cart.restaurants.map((r) => ({ restaurant: r.restaurant, items: r.items, subtotal: r.subtotal, delivery_fee: r.delivery_fee, total: r.total, eta_minutes: r.eta_minutes })),
     items: cart.items,
+    split: cart.split, // group orders: what each person owes
     subtotal: cart.subtotal,
     delivery_fee: cart.delivery_fee,
     total: cart.total,

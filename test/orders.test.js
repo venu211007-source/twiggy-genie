@@ -146,3 +146,23 @@ test('replace_cart starts over with only the new dish', async () => {
   const cart = (await t.call('POST', '/api/cart/items', { dish_id: dishB.id, replace_cart: true }, token)).body;
   assert.deepEqual(cart.items.map((i) => i.dish_id), [dishB.id]);
 });
+
+test('a dish not served in the user\'s city is reported with where it is served, never as orderable', async () => {
+  const token = await t.evalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru' });
+  const res = (await t.call('GET', '/api/restaurants?query=prawn%20curry', null, token)).body; // only in other cities
+  assert.equal(res.query_matched, false);
+  assert.ok(res.elsewhere.length > 0);
+  assert.ok(res.elsewhere.every((r) => r.city !== 'Bengaluru' && r.deliverable === false));
+  assert.ok(res.elsewhere.some((r) => r.top_dishes.some((d) => /prawn curry/i.test(d.name))));
+  assert.match(res.note, /Bengaluru/);
+});
+
+test('a named dish that exists but arrives after the time limit is still shown, marked as slower', async () => {
+  const token = await t.evalUser({ diet: 'nonveg', allergens: [], city: 'Bengaluru' });
+  const all = (await t.call('GET', '/api/restaurants?query=dosa&limit=10', null, token)).body;
+  assert.ok(all.count > 0);
+  const fastest = Math.min(...all.restaurants.map((r) => r.eta_minutes));
+  const res = (await t.call('GET', `/api/restaurants?query=dosa&max_eta_minutes=${fastest - 1}`, null, token)).body;
+  assert.equal(res.over_time_limit, true);
+  assert.ok(res.count > 0);
+});

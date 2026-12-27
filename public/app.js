@@ -156,10 +156,18 @@ function renderCart(cart) {
     <div class="line"><span class="muted">Delivery</span><span>${cart.delivery_fee ? `₹${cart.delivery_fee}` : '<b style="color:var(--veg)">FREE</b>'}</span></div>
     <div class="line total"><span>To pay</span><span>₹${cart.total}</span></div>
     ${cart.warnings.filter((w) => !w.startsWith('MULTIPLE_RESTAURANTS')).map((w) => `<div class="warn">⚠️ ${esc(w.split(':').slice(1).join(':').trim())}</div>`).join('')}
+    ${splitBox(cart.split)}
     <button class="primary block checkout" id="checkout">Review order with Genie →</button>
     ${groupBox(cart)}`;
   $('#cart-bar').classList.remove('hidden');
   $('#cart-bar-text').textContent = `${count} item${count > 1 ? 's' : ''} · ₹${cart.total}`;
+}
+// Split the bill (group orders): each person pays for their own dishes plus an equal share of delivery.
+function splitBox(split, withShare = true) {
+  if (!split?.length) return '';
+  const lines = split.map((p) => `<div class="line"><span>${p.is_host ? 'You' : esc(p.name)} <small class="muted">${p.items.length} item${p.items.length > 1 ? 's' : ''}</small></span><span>₹${p.total}</span></div>`).join('');
+  const text = `Twiggy group order split:\n${split.map((p) => `${p.is_host ? 'Host' : p.name}: ₹${p.total} (${p.items.join(', ')})`).join('\n')}`;
+  return `<div class="split"><b>💸 Split the bill</b>${lines}${withShare ? `<button class="secondary small-btn" data-copy="${esc(text)}">Copy split for the group chat</button>` : ''}</div>`;
 }
 const refreshCart = async () => renderCart(await api('/cart').catch(() => null));
 $('#cart').addEventListener('click', async (e) => {
@@ -171,7 +179,7 @@ $('#cart').addEventListener('click', async (e) => {
     if (b.dataset.gremove) { await api(`/groups/current/items/${b.dataset.gremove}`, { method: 'DELETE' }); await refreshCart(); }
     if (b.dataset.startGroup) { await api('/groups', { method: 'POST', body: {} }); await refreshCart(); toast('Group order started. Share the link with friends.'); }
     if (b.dataset.closeGroup) { await api('/groups/current', { method: 'DELETE' }); await refreshCart(); toast('Group order closed'); }
-    if (b.dataset.copy) { await navigator.clipboard.writeText(b.dataset.copy); toast('Link copied'); }
+    if (b.dataset.copy) { await navigator.clipboard.writeText(b.dataset.copy); toast('Copied'); }
     if (b.dataset.share) {
       if (navigator.share) await navigator.share({ title: 'Join my Twiggy group order', url: b.dataset.share });
       else { await navigator.clipboard.writeText(b.dataset.share); toast('Link copied'); }
@@ -274,6 +282,14 @@ function restaurantCard(r, dishes) {
     <div class="sub">${esc(r.cuisine)} · ${'₹'.repeat(r.price_band)}${r.distance_km != null ? ` · ${r.distance_km} km` : ''}</div>
     ${dishes.map(dishRow).join('')}</div></div>`;
 }
+// A dish that only restaurants in other cities serve: shown so the user knows where it is, never orderable.
+function elsewhereCard(r) {
+  const c = cuisine(r.cuisine);
+  return `<div class="rcard far"><div class="cover" style="background:${c.bg}">${c.e}<span class="closed">Only in ${esc(r.city)}</span></div>
+    <div class="body"><h4><span>${esc(r.name)}</span><span class="rating">★ ${r.rating}</span></h4>
+    <div class="sub">${esc(r.cuisine)} · ${esc(r.city)} · can't deliver to you</div>
+    ${r.top_dishes.map((d) => `<div class="dish">${vmark(d.veg_type)}<span class="name">${esc(d.name)}<small>⭐ ${d.rating}</small></span><span class="price">₹${d.price}</span></div>`).join('')}</div></div>`;
+}
 function addCards(html) {
   const div = document.createElement('div');
   div.className = 'cards';
@@ -292,6 +308,7 @@ function addPreview(p) {
     <div class="line"><span class="muted">Delivery</span><span>${p.delivery_fee ? `₹${p.delivery_fee}` : 'FREE'}</span></div>
     <div class="line total"><span>To pay</span><span>₹${p.total}</span></div>
     <div class="small muted">📍 ${esc(p.deliver_to)}</div>
+    ${splitBox(p.split, false)}
     ${p.requires_high_value_ack ? '<div class="warn">This order is above ₹2,000, so Genie will ask you to confirm twice.</div>' : ''}
     ${p.over_budget ? '<div class="warn">This is above your usual budget.</div>' : ''}</div>
     <div class="actions"><button class="primary" data-say="Yes, place the order">${many ? `Place ${parts.length} orders` : 'Place order'}</button><button class="secondary" data-edit="1">Change</button></div>`;
@@ -352,6 +369,7 @@ async function send(text) {
           const t = traces.get(ev.id);
           if (t) t.querySelector('.res').outerHTML = `<span class="${ev.ok ? 'ok' : 'bad'}">${ev.ok ? '✓' : ev.blocked ? '⛔' : '✗'} ${esc(ev.summary)}</span>`;
           thinking(false);
+          if (ev.data && ev.name === 'search_restaurants' && ev.data.elsewhere?.length) addCards(ev.data.elsewhere.map(elsewhereCard).join(''));
           if (ev.data && ev.name === 'search_restaurants' && ev.data.restaurants?.length) addCards(ev.data.restaurants.map((r) => restaurantCard(r, r.top_dishes.slice(0, 3))).join(''));
           if (ev.data && ev.name === 'get_menu') addCards(restaurantCard(ev.data.restaurant, ev.data.dishes.filter((d) => d.allowed_for_you).slice(0, 6)));
           if (ev.data && ev.name === 'preview_order') addPreview(ev.data);

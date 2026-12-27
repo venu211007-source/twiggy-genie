@@ -2,7 +2,9 @@
 // so it is loaded from the database into memory once and searched in plain JavaScript.
 import { query } from '../db/index.js';
 import { checkDish, dishAllergens } from '../lib/guardrails.js';
-import { deliveryEta, normaliseCity } from '../lib/geo.js';
+import { deliveryEta, normaliseCity, CITY_CENTRES } from '../lib/geo.js';
+
+const CITIES = Object.keys(CITY_CENTRES).map(normaliseCity);
 import { AppError } from './errors.js';
 
 let cache = null;
@@ -97,12 +99,43 @@ function textScore(haystack, qTokens) {
  */
 export function searchRestaurants(user, f = {}) {
   const result = searchOnce(user, f);
-  // If the free-text part matched nothing, try again without it rather than returning an empty list.
-  if (!result.count && tokens(f.query).length) {
-    const relaxed = searchOnce(user, { ...f, query: undefined });
-    if (relaxed.count) return { ...relaxed, applied_filters: { ...relaxed.applied_filters, query: f.query }, note: `No dish or restaurant name matched "${f.query}". Showing the closest options that fit every other filter.` };
+  if (result.count || !tokens(f.query).length) return result;
+
+  // A named dish that matched nothing: look further before giving up on it.
+  // 1. Far away in the user's city: the dish exists but arrives later than the time limit.
+  if (f.max_eta_minutes) {
+    const slower = searchOnce(user, { ...f, max_eta_minutes: undefined });
+    if (slower.count) {
+      return { ...slower, applied_filters: { ...slower.applied_filters, max_eta_minutes: f.max_eta_minutes }, over_time_limit: true,
+        note: `"${f.query}" is on the menu, but every match takes longer than ${f.max_eta_minutes} min to arrive. These are the closest; check the eta_minutes and ask the user before adding.` };
+    }
   }
-  return result;
+  // 2. Only in other cities: show where it is served, marked as not deliverable here.
+  const elsewhere = searchElsewhere(user, f);
+  // 3. Otherwise show what fits every other filter, so the user still gets options.
+  const relaxed = searchOnce(user, { ...f, query: undefined });
+  const elsewhereNote = elsewhere.length
+    ? ` It is served in ${[...new Set(elsewhere.map((r) => r.city))].join(', ')}, which Twiggy can't deliver to ${user.city} from; those restaurants are listed under elsewhere.`
+    : '';
+  return {
+    ...relaxed,
+    applied_filters: { ...relaxed.applied_filters, query: f.query },
+    query_matched: false,
+    elsewhere,
+    note: `No restaurant in ${user.city} serves "${f.query}" for this user.${elsewhereNote}${relaxed.count ? ' Showing the closest options in their city that fit every other filter.' : ''}`,
+  };
+}
+
+// The same dish search in the other cities. These restaurants can't deliver to the user, so they
+// come back only for information ("Prawn Curry is served in Mumbai") and are marked deliverable: false.
+function searchElsewhere(user, f) {
+  const out = [];
+  for (const city of CITIES) {
+    if (city === user.city) continue;
+    const r = searchOnce({ ...user, city }, { ...f, city: undefined, max_eta_minutes: undefined, limit: 2 });
+    for (const x of r.restaurants) out.push({ id: x.id, name: x.name, city, cuisine: x.cuisine, rating: x.rating, deliverable: false, top_dishes: x.top_dishes.slice(0, 2).map((d) => ({ id: d.id, name: d.name, price: d.price, veg_type: d.veg_type, rating: d.rating, allowed_for_you: d.allowed_for_you })) });
+  }
+  return out.sort((a, b) => b.rating - a.rating).slice(0, 4);
 }
 
 function searchOnce(user, f = {}) {

@@ -131,7 +131,10 @@ async function gate({ name, args, user, limits, state, userText }) {
 
 function summarise(name, data) {
   if (!data) return '';
-  if (name === 'search_restaurants') return `${data.count} restaurants`;
+  if (name === 'search_restaurants') {
+    if (data.query_matched === false) return `none nearby${data.elsewhere?.length ? `; served in ${[...new Set(data.elsewhere.map((r) => r.city))].join(', ')}` : ''}`;
+    return `${data.count} restaurants${data.over_time_limit ? ', all slower than your time limit' : ''}`;
+  }
   if (name === 'get_menu') return `${data.dishes?.length} dishes, ${data.allowed_count} fit your profile`;
   if (name === 'add_to_cart' || name === 'view_cart') return `${data.items?.length || 0} items, total ₹${data.total}`;
   if (name === 'preview_order') return `preview ₹${data.total}, id ${data.confirmation_id}`;

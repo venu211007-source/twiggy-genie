@@ -108,6 +108,10 @@ export const TOOLS = [
       count: z.number(),
       restaurants: z.array(Restaurant.extend({ distance_km: z.number(), eta_minutes: z.number(), matching_dish_count: z.number(), top_dishes: z.array(Dish) })),
       note: z.string().optional(),
+      over_time_limit: z.boolean().optional().describe('True when the named dish exists but every match arrives later than max_eta_minutes'),
+      query_matched: z.boolean().optional().describe('False when nothing in the user\'s city matched the query; restaurants are then other options'),
+      elsewhere: z.array(z.looseObject({ id: z.string(), name: z.string(), city: z.string(), deliverable: z.boolean() })).optional()
+        .describe('Restaurants in other cities that serve the named dish. They cannot deliver to the user; for information only'),
     },
     handler: (user, args) => searchRestaurants(user, args),
   },

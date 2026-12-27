@@ -28,6 +28,12 @@ test("group order: friends add dishes checked against their own diet, and the ho
   const cart = (await t.call('GET', '/api/cart', null, host)).body;
   const ravi = cart.items.find((i) => i.added_by === 'Ravi');
   assert.equal(ravi.quantity, 2);
+  // Split the bill: Ravi pays for his own dishes, the host for theirs.
+  const split = Object.fromEntries(cart.split.map((p) => [p.name, p]));
+  assert.equal(split.Ravi.items_total, jain.price * 2);
+  assert.equal(split.You.items_total, menu[0].price);
+  assert.equal(cart.split.reduce((s, p) => s + p.total, 0), cart.total);
+  assert.equal((await friend(g.code, '', null, secret, 'GET')).body.your_share, jain.price * 2);
 
   const preview = (await t.call('POST', '/api/orders/preview', {}, host)).body;
   assert.equal(preview.items.length, 2);

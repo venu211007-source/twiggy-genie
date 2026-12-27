@@ -10,6 +10,29 @@ import { groupLines, clearGroupItems } from './groups.js';
 
 const MAX_QTY_PER_LINE = 50;
 
+/**
+ * Who pays what in a group order: each person pays for their own dishes, and the delivery fee is
+ * shared equally (any paisa left over goes to the host). Returns null when only the host ordered.
+ */
+export function billSplit(items, deliveryFee) {
+  if (!items.some((i) => i.added_by)) return null;
+  const people = new Map();
+  for (const i of items) {
+    const who = i.added_by || 'You';
+    if (!people.has(who)) people.set(who, { name: who, is_host: !i.added_by, items_total: 0, items: [] });
+    const p = people.get(who);
+    p.items_total += i.line_total;
+    p.items.push(`${i.quantity} × ${i.name}`);
+  }
+  const list = [...people.values()].sort((a, b) => Number(b.is_host) - Number(a.is_host));
+  const each = Math.floor(deliveryFee / list.length);
+  const leftover = deliveryFee - each * list.length;
+  return list.map((p) => {
+    const delivery_share = each + (p.is_host ? leftover : 0);
+    return { ...p, delivery_share, total: p.items_total + delivery_share };
+  });
+}
+
 export async function viewCart(user) {
   const rows = await query('SELECT dish_id, quantity FROM cart_items WHERE user_id = $1 ORDER BY dish_id', [user.id]);
   const group = await groupLines(user.id); // dishes friends added through a group order link
@@ -47,6 +70,7 @@ export async function viewCart(user) {
   if (total > config.rules.highValueThreshold) warnings.push(`HIGH_VALUE: total ₹${total} is above ₹${config.rules.highValueThreshold}; ordering needs an extra confirmation.`);
   return {
     items,
+    split: billSplit(items, delivery_fee),
     restaurant: restaurants[0].restaurant, // the first restaurant, kept for clients that show one
     restaurants,
     subtotal,

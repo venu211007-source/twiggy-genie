@@ -106,6 +106,8 @@ export async function publicGroup(code, memberSecret) {
       return member ? v : { ...v, allowed_for_you: true, blocked_reasons: [] };
     }),
     items: items.map((i) => ({ id: i.id, name: getDish(i.dish_id).name, dish_id: i.dish_id, price: getDish(i.dish_id).price, quantity: i.quantity, added_by: i.name, mine: member ? i.member_id === member.id : false })),
+    // Split the bill: what this friend pays the host for their own dishes.
+    your_share: member ? items.filter((i) => i.member_id === member.id).reduce((s, i) => s + getDish(i.dish_id).price * i.quantity, 0) : null,
   };
 }
 

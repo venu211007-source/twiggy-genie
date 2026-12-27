@@ -217,3 +217,11 @@ fieldset input { display: none; }
 .citem + .cart-rest { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line, #e5e7eb); }
 .psub { display: flex; justify-content: space-between; align-items: baseline; margin: 8px 0 2px; }
 .psub:first-child { margin-top: 0; }
+
+.rcard.far { opacity: .78; }
+.rcard.far .cover { filter: grayscale(.4); }
+
+.split { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #eef8f2; }
+.split b { display: block; margin-bottom: 4px; }
+.split .line { padding: 3px 0; }
+.small-btn { margin-top: 6px; padding: 6px 10px; font-size: 12px; width: 100%; }
