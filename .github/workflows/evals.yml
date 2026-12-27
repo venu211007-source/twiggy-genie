@@ -28,10 +28,21 @@ jobs:
         run: curl -s --retry 6 --retry-delay 15 --max-time 90 "${{ inputs.base_url }}/api/health"
       - name: Run evals
         run: node evals/run-evals.js --base "${{ inputs.base_url }}" --count "${{ inputs.count }}" --pause 6000
+      - name: Keep this run's results as a download
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: evals/results/
       - name: Commit results
         run: |
+          # A run where many intents errored (free AI quota used up, host asleep) says nothing about
+          # Genie, so it does not replace the saved results. Its files stay in the download above.
+          errors=$(node -e "console.log(require('./evals/results/latest.json').errors)")
+          if [ "$errors" -gt 4 ]; then echo "$errors intents errored; keeping the saved results"; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add evals/results/latest.json evals/results/latest.md
-          git commit -m "Eval results from live deployment" || echo "no changes"
+          git commit -m "Eval results from live deployment" || { echo "no changes"; exit 0; }
+          # main may have moved while the evals ran
+          git pull --rebase origin main
           git push
