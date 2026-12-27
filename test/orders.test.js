@@ -166,3 +166,10 @@ test('a named dish that exists but arrives after the time limit is still shown, 
   assert.equal(res.over_time_limit, true);
   assert.ok(res.count > 0);
 });
+
+test('a cuisine with no restaurant in the city still finds where it is served', async () => {
+  const token = await t.evalUser({ diet: 'veg', allergens: [], city: 'Bengaluru' });
+  const res = (await t.call('GET', '/api/restaurants?cuisine=Biryani', null, token)).body; // no biryani in Bengaluru
+  assert.equal(res.query_matched, false);
+  assert.ok(res.elsewhere.length > 0 && res.elsewhere.every((r) => r.deliverable === false && r.city !== 'Bengaluru'));
+});

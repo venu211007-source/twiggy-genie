@@ -97,9 +97,17 @@ function textScore(haystack, qTokens) {
  * Search restaurants for a user. Dish-level filters (price, spice, ETA, diet, allergens) decide
  * which dishes count; a restaurant is returned when at least one of its dishes passes.
  */
-export function searchRestaurants(user, f = {}) {
+export function searchRestaurants(user, filters = {}) {
+  let f = filters;
   const result = searchOnce(user, f);
-  if (result.count || !tokens(f.query).length) return result;
+  if (result.count || (!tokens(f.query).length && !f.cuisine)) return result;
+
+  // A cuisine nobody here lists (e.g. "Biryani") can still be a dish on other menus: search dish names for it.
+  if (f.cuisine && !tokens(f.query).length) {
+    const asDish = searchOnce(user, { ...f, cuisine: undefined, query: f.cuisine, dish_only: true });
+    if (asDish.count) return { ...asDish, applied_filters: { ...asDish.applied_filters, cuisine: f.cuisine }, note: `No restaurant here is listed as ${f.cuisine}; these serve ${f.cuisine} dishes.` };
+    f = { ...f, query: f.cuisine, cuisine: undefined, dish_only: true };
+  }
 
   // A named dish that matched nothing: look further before giving up on it.
   // 1. Far away in the user's city: the dish exists but arrives later than the time limit.
@@ -162,12 +170,12 @@ function searchOnce(user, f = {}) {
       if (f.max_spice && d.spice_level > f.max_spice) continue;
       if (f.max_eta_minutes && view.eta_minutes > f.max_eta_minutes) continue;
       const dishScore = qTokens.length ? textScore(d.name, qTokens) : 0;
-      if (qTokens.length && !dishScore && !nameScore) continue;
-      matching.push({ ...view, _score: dishScore * 2 + d.rating });
+      if (qTokens.length && !dishScore && (!nameScore || f.dish_only)) continue;
+      matching.push({ ...view, _score: dishScore * 2 + d.rating, _dishMatch: dishScore > 0 });
     }
     if (!matching.length) continue;
     matching.sort((a, b) => b._score - a._score);
-    const top = matching.slice(0, 5).map(({ _score, ...v }) => v);
+    const top = matching.slice(0, 5).map(({ _score, _dishMatch, ...v }) => v);
     const fastest = Math.min(...matching.map((m) => m.eta_minutes));
     results.push({
       ...restaurantSummary(r),
@@ -176,7 +184,13 @@ function searchOnce(user, f = {}) {
       matching_dish_count: matching.length,
       top_dishes: top,
       _score: nameScore * 3 + (top[0] ? top[0].rating : 0) + r.rating,
+      _dishMatch: matching.some((m) => m._dishMatch),
     });
+  }
+  // When some restaurants serve the named dish, drop the ones that only share a word with it in
+  // their name ("Biryani Express" selling desserts is not a biryani result).
+  if (qTokens.length && results.some((x) => x._dishMatch)) {
+    for (let i = results.length - 1; i >= 0; i--) if (!results[i]._dishMatch) results.splice(i, 1);
   }
 
   const sort = f.sort_by || 'relevance';
@@ -193,7 +207,7 @@ function searchOnce(user, f = {}) {
     applied_filters: { ...f, city, safe_only: safeOnly },
     your_profile: { diet: user.diet, allergens: user.allergens, budget: user.budget },
     count: results.length,
-    restaurants: results.slice(0, limit).map(({ _score, ...r }) => r),
+    restaurants: results.slice(0, limit).map(({ _score, _dishMatch, ...r }) => r),
     note: results.length ? undefined : 'Nothing matched. Try fewer filters, another cuisine, or a higher price.',
   };
 }
